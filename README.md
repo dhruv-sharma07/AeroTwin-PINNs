@@ -15,7 +15,7 @@
 
 * [@dhruv-sharma07](https://github.com/dhruv-sharma07)
 * [@Umang205](https://github.com/Umang205)
-* [@shireesha131206](https://github.com/shireesha131206)
+* [@ShireeshaBochkari](https://github.com/ShireeshaBochkari)
 * [@luckymay1256](https://github.com/luckymay1256)
 
 ---
