@@ -11,6 +11,7 @@ env/
 
 # Jupyter Notebook
 .ipynb_checkpoints/
+.pytest_cache/
 
 # IDEs & OS
 .vscode/
