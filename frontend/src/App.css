@@ -1,0 +1,239 @@
+
+/* AeroTwin-PINNs Dashboard */
+
+#root {
+  min-height: 100vh;
+  width: 100%;
+}
+
+.app-container {
+  min-height: 100vh;
+  background: #0b1120;
+  color: #e5e7eb;
+  font-family: Inter, system-ui, sans-serif;
+}
+
+.dashboard-layout {
+  display: flex;
+  min-height: 100vh;
+}
+
+.sidebar {
+  width: 250px;
+  min-width: 250px;
+  background: #111a2e;
+  border-right: 1px solid #24314a;
+  padding: 28px 18px;
+  box-sizing: border-box;
+}
+
+.brand {
+  font-size: 21px;
+  font-weight: 750;
+  color: #ffffff;
+  margin-bottom: 8px;
+}
+
+.brand span {
+  color: #38bdf8;
+}
+
+.brand-subtitle {
+  color: #8492a8;
+  font-size: 11px;
+  letter-spacing: 1.5px;
+  margin-bottom: 42px;
+}
+
+.nav-label {
+  color: #718096;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  margin: 24px 0 12px 10px;
+}
+
+.nav-item {
+  padding: 12px 14px;
+  margin-bottom: 7px;
+  border-radius: 8px;
+  color: #aab7ca;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.nav-item.active {
+  background: #1c3657;
+  color: #38bdf8;
+}
+
+.main-content {
+  flex: 1;
+  min-width: 0;
+  padding: 30px 36px;
+  box-sizing: border-box;
+}
+
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 35px;
+}
+
+.page-title {
+  font-size: 25px;
+  font-weight: 700;
+  margin: 0;
+  color: #f8fafc;
+}
+
+.page-subtitle {
+  color: #8492a8;
+  font-size: 13px;
+  margin-top: 8px;
+}
+
+.status {
+  background: #12382f;
+  color: #4ade80;
+  border: 1px solid #21634d;
+  border-radius: 20px;
+  padding: 8px 14px;
+  font-size: 12px;
+}
+
+.section-title {
+  font-size: 16px;
+  font-weight: 650;
+  color: #f1f5f9;
+  margin: 0 0 18px;
+}
+
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+  margin-bottom: 32px;
+}
+
+.metric-card {
+  background: #131e32;
+  border: 1px solid #263650;
+  border-radius: 12px;
+  padding: 21px;
+}
+
+.metric-label {
+  color: #94a3b8;
+  font-size: 12px;
+  margin-bottom: 15px;
+}
+
+.metric-value {
+  color: #f8fafc;
+  font-size: 27px;
+  font-weight: 700;
+}
+
+.metric-description {
+  color: #64748b;
+  font-size: 11px;
+  margin-top: 8px;
+}
+
+.visualization-panel {
+  background: #131e32;
+  border: 1px solid #263650;
+  border-radius: 12px;
+  padding: 22px;
+  margin-bottom: 24px;
+}
+
+.visualization-placeholder {
+  height: 360px;
+  border: 1px dashed #3b4c67;
+  border-radius: 10px;
+  background: radial-gradient(circle, #1a3554 0%, #101b2e 75%);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  color: #8ba3c0;
+}
+
+.visualization-placeholder h3 {
+  color: #e2e8f0;
+  font-size: 19px;
+  margin-bottom: 8px;
+}
+
+.visualization-placeholder p {
+  font-size: 13px;
+}
+
+.bottom-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+.info-panel {
+  background: #131e32;
+  border: 1px solid #263650;
+  border-radius: 12px;
+  padding: 22px;
+  min-height: 150px;
+}
+
+.info-panel p {
+  color: #94a3b8;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+@media (max-width: 1000px) {
+  .metrics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .main-content {
+    padding: 24px;
+  }
+}
+
+@media (max-width: 650px) {
+  .dashboard-layout {
+    flex-direction: column;
+  }
+
+  .sidebar {
+    width: 100%;
+    min-width: 0;
+    padding: 18px;
+  }
+
+  .brand-subtitle {
+    margin-bottom: 15px;
+  }
+
+  .main-content {
+    padding: 20px 15px;
+  }
+
+  .metrics-grid,
+  .bottom-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .topbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .visualization-placeholder {
+    height: 260px;
+  }
+}
