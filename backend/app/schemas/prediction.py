@@ -22,3 +22,35 @@ class PredictionResponse(BaseModel):
     temperature: float
     unit: str = "K"
     mode: str = "mock-baseline"
+
+
+class SimulationPoint(BaseModel):
+    """Single 3D coordinate sample with its predicted temperature."""
+
+    x: float
+    y: float
+    z: float
+    temperature: float
+
+
+class SimulationResponse(BaseModel):
+    """Temperature distribution snapshot across sample turbine points at time t."""
+
+    t: float
+    unit: str = "K"
+    mode: str = "mock-baseline"
+    min_temp: float
+    max_temp: float
+    avg_temp: float
+    points: list[SimulationPoint]
+
+
+class ModelInfoResponse(BaseModel):
+    """Metadata and validation status for the active thermal model."""
+
+    model_name: str
+    status: str
+    mode: str
+    supported_time_range: list[float]
+    accuracy_r2: float | None = None
+    mse: float | None = None
