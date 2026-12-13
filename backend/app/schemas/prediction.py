@@ -54,3 +54,12 @@ class ModelInfoResponse(BaseModel):
     supported_time_range: list[float]
     accuracy_r2: float | None = None
     mse: float | None = None
+
+
+class TimelineResponse(BaseModel):
+    """Ordered simulation snapshots across the 0s-10s playback window."""
+
+    steps: int
+    t_start: float
+    t_end: float
+    frames: list[SimulationResponse]

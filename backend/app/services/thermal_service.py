@@ -1,5 +1,6 @@
 """Thermal prediction helpers (mock placeholder until Week 2 PINN integration)."""
 
+from functools import lru_cache
 import math
 
 
@@ -41,4 +42,29 @@ def simulate_turbine_snapshot(t: float, num_points: int) -> dict:
         "max_temp": max(temps),
         "avg_temp": round(sum(temps) / len(temps), 3),
         "points": samples,
+    }
+
+
+@lru_cache(maxsize=16)
+def _cached_timeline_frames(steps: int, num_points: int) -> tuple[dict, ...]:
+    """Cache evenly spaced simulation snapshots over the 0s-10s window."""
+    return tuple(
+        simulate_turbine_snapshot(
+            t=round(10.0 * idx / (steps - 1), 3),
+            num_points=num_points,
+        )
+        for idx in range(steps)
+    )
+
+
+def simulate_timeline(steps: int = 11, num_points: int = 30) -> dict:
+    """Return cached snapshots across t=0s..10s for smooth frontend time-slider playback."""
+    if steps < 2:
+        raise ValueError("steps must be at least 2")
+    frames = list(_cached_timeline_frames(steps, num_points))
+    return {
+        "steps": steps,
+        "t_start": 0.0,
+        "t_end": 10.0,
+        "frames": frames,
     }

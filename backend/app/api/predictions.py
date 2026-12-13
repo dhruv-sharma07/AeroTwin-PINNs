@@ -7,9 +7,11 @@ from backend.app.schemas.prediction import (
     PredictionRequest,
     PredictionResponse,
     SimulationResponse,
+    TimelineResponse,
 )
 from backend.app.services.thermal_service import (
     predict_point_temperature,
+    simulate_timeline,
     simulate_turbine_snapshot,
 )
 
@@ -50,3 +52,13 @@ def get_model_info() -> ModelInfoResponse:
         accuracy_r2=None,
         mse=None,
     )
+
+
+@router.get("/simulate-timeline", response_model=TimelineResponse)
+def get_simulation_timeline(
+    steps: int = Query(11, ge=2, le=51, description="Number of time steps between 0s and 10s"),
+    num_points: int = Query(30, ge=5, le=500, description="Number of blade sample points per frame"),
+) -> TimelineResponse:
+    """Return cached time-series snapshots across 0s-10s for frontend slider playback."""
+    timeline = simulate_timeline(steps=steps, num_points=num_points)
+    return TimelineResponse(**timeline)

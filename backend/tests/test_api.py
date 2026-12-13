@@ -51,3 +51,21 @@ def test_model_info_endpoint() -> None:
     body = response.json()
     assert body["status"] == "ready"
     assert body["supported_time_range"] == [0.0, 10.0]
+
+
+def test_simulate_timeline_returns_ordered_frames() -> None:
+    response = client.get("/api/v1/simulate-timeline?steps=11&num_points=10")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["steps"] == 11
+    assert body["t_start"] == 0.0
+    assert body["t_end"] == 10.0
+    assert len(body["frames"]) == 11
+    assert body["frames"][0]["t"] == 0.0
+    assert body["frames"][-1]["t"] == 10.0
+    assert body["frames"][-1]["avg_temp"] > body["frames"][0]["avg_temp"]
+
+
+def test_simulate_timeline_rejects_invalid_steps() -> None:
+    response = client.get("/api/v1/simulate-timeline?steps=1")
+    assert response.status_code == 422
