@@ -1,6 +1,7 @@
 
 import './App.css'
 import TurbineScene from './components/TurbineScene'
+import SimulationControls from './components/SimulationControls'
 
 function App() {
   return (
@@ -115,14 +116,7 @@ function App() {
             </div>
 
             <div className="info-panel">
-              <h2 className="section-title">
-                Simulation Controls
-              </h2>
-
-              <p>
-                Time controls, simulation playback and model
-                parameters will be added in upcoming stages.
-              </p>
+              <SimulationControls />
             </div>
 
           </section>
