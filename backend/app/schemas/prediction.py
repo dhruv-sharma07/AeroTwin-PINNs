@@ -2,6 +2,8 @@
 
 from pydantic import BaseModel, Field
 
+from backend.app.services.thermal_service import MAX_SIMULATION_TIME
+
 
 class PredictionRequest(BaseModel):
     """Spatial-temporal coordinates on the turbine blade."""
@@ -9,7 +11,12 @@ class PredictionRequest(BaseModel):
     x: float = Field(..., description="X spatial coordinate (normalized)")
     y: float = Field(..., description="Y spatial coordinate (normalized)")
     z: float = Field(..., description="Z spatial coordinate (normalized)")
-    t: float = Field(..., ge=0.0, le=10.0, description="Simulation time in seconds (0 to 10)")
+    t: float = Field(
+        ...,
+        ge=0.0,
+        le=MAX_SIMULATION_TIME,
+        description=f"Simulation time in seconds (0 to {int(MAX_SIMULATION_TIME)})",
+    )
 
 
 class PredictionResponse(BaseModel):
