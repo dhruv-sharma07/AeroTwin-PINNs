@@ -10,6 +10,7 @@ from backend.app.schemas.prediction import (
     TimelineResponse,
 )
 from backend.app.services.thermal_service import (
+    MAX_SIMULATION_TIME,
     predict_point_temperature,
     simulate_timeline,
     simulate_turbine_snapshot,
@@ -33,7 +34,12 @@ def predict_temperature(payload: PredictionRequest) -> PredictionResponse:
 
 @router.get("/simulate", response_model=SimulationResponse)
 def simulate_snapshot(
-    t: float = Query(0.0, ge=0.0, le=10.0, description="Simulation time in seconds (0 to 10)"),
+    t: float = Query(
+        0.0,
+        ge=0.0,
+        le=MAX_SIMULATION_TIME,
+        description=f"Simulation time in seconds (0 to {int(MAX_SIMULATION_TIME)})",
+    ),
     num_points: int = Query(30, ge=5, le=500, description="Number of blade sample points"),
 ) -> SimulationResponse:
     """Return a temperature distribution snapshot across sample turbine points at time t."""
@@ -48,7 +54,7 @@ def get_model_info() -> ModelInfoResponse:
         model_name="AeroTwin-PINN (Mock Placeholder)",
         status="ready",
         mode="mock-baseline",
-        supported_time_range=[0.0, 10.0],
+        supported_time_range=[0.0, MAX_SIMULATION_TIME],
         accuracy_r2=None,
         mse=None,
     )
@@ -56,9 +62,15 @@ def get_model_info() -> ModelInfoResponse:
 
 @router.get("/simulate-timeline", response_model=TimelineResponse)
 def get_simulation_timeline(
-    steps: int = Query(11, ge=2, le=51, description="Number of time steps between 0s and 10s"),
+    steps: int = Query(13, ge=2, le=61, description="Number of time steps between 0s and t_end"),
     num_points: int = Query(30, ge=5, le=500, description="Number of blade sample points per frame"),
+    t_end: float = Query(
+        MAX_SIMULATION_TIME,
+        gt=0.0,
+        le=MAX_SIMULATION_TIME,
+        description="End timestamp in seconds (up to 60s)",
+    ),
 ) -> TimelineResponse:
-    """Return cached time-series snapshots across 0s-10s for frontend slider playback."""
-    timeline = simulate_timeline(steps=steps, num_points=num_points)
+    """Return cached time-series snapshots across 0s..t_end for frontend slider playback."""
+    timeline = simulate_timeline(steps=steps, num_points=num_points, t_end=t_end)
     return TimelineResponse(**timeline)

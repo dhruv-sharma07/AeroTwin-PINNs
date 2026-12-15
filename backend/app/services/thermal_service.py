@@ -3,6 +3,8 @@
 from functools import lru_cache
 import math
 
+MAX_SIMULATION_TIME = 60.0
+
 
 def predict_point_temperature(x: float, y: float, z: float, t: float) -> float:
     """Compute a smooth, deterministic temperature (in Kelvin) for coordinate (x, y, z) at time t."""
@@ -46,25 +48,29 @@ def simulate_turbine_snapshot(t: float, num_points: int) -> dict:
 
 
 @lru_cache(maxsize=16)
-def _cached_timeline_frames(steps: int, num_points: int) -> tuple[dict, ...]:
-    """Cache evenly spaced simulation snapshots over the 0s-10s window."""
+def _cached_timeline_frames(steps: int, num_points: int, t_end: float) -> tuple[dict, ...]:
+    """Cache evenly spaced simulation snapshots over the 0s..t_end window."""
     return tuple(
         simulate_turbine_snapshot(
-            t=round(10.0 * idx / (steps - 1), 3),
+            t=round(t_end * idx / (steps - 1), 3),
             num_points=num_points,
         )
         for idx in range(steps)
     )
 
 
-def simulate_timeline(steps: int = 11, num_points: int = 30) -> dict:
-    """Return cached snapshots across t=0s..10s for smooth frontend time-slider playback."""
+def simulate_timeline(
+    steps: int = 13,
+    num_points: int = 30,
+    t_end: float = MAX_SIMULATION_TIME,
+) -> dict:
+    """Return cached snapshots across t=0s..t_end for smooth frontend time-slider playback."""
     if steps < 2:
         raise ValueError("steps must be at least 2")
-    frames = list(_cached_timeline_frames(steps, num_points))
+    frames = list(_cached_timeline_frames(steps, num_points, t_end))
     return {
         "steps": steps,
         "t_start": 0.0,
-        "t_end": 10.0,
+        "t_end": t_end,
         "frames": frames,
     }
