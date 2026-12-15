@@ -1,45 +1,15 @@
 
-import { useEffect, useState } from 'react'
-
-function SimulationControls() {
-  const [simulationTime, setSimulationTime] = useState(0)
-  const [isPlaying, setIsPlaying] = useState(false)
-  const [speed, setSpeed] = useState(1)
-
+function SimulationControls({
+  simulationTime,
+  isPlaying,
+  speed,
+  onPlay,
+  onPause,
+  onReset,
+  onTimeChange,
+  onSpeedChange,
+}) {
   const duration = 60
-
-  useEffect(() => {
-    if (!isPlaying) return
-
-    const interval = setInterval(() => {
-      setSimulationTime((previousTime) => {
-        if (previousTime >= duration) {
-          setIsPlaying(false)
-          return duration
-        }
-
-        return Math.min(previousTime + 0.1 * speed, duration)
-      })
-    }, 100)
-
-    return () => clearInterval(interval)
-  }, [isPlaying, speed])
-
-  const handlePlay = () => {
-    if (simulationTime >= duration) {
-      setSimulationTime(0)
-    }
-    setIsPlaying(true)
-  }
-
-  const handlePause = () => {
-    setIsPlaying(false)
-  }
-
-  const handleReset = () => {
-    setIsPlaying(false)
-    setSimulationTime(0)
-  }
 
   const formatTime = (time) => {
     const minutes = Math.floor(time / 60)
@@ -73,9 +43,7 @@ function SimulationControls() {
           max={duration}
           step="0.1"
           value={simulationTime}
-          onChange={(event) => {
-            setSimulationTime(Number(event.target.value))
-          }}
+          onChange={(event) => onTimeChange(Number(event.target.value))}
           className="simulation-slider"
           aria-label="Simulation timeline"
         />
@@ -90,7 +58,7 @@ function SimulationControls() {
         <button
           type="button"
           className="simulation-button play-button"
-          onClick={handlePlay}
+          onClick={onPlay}
           disabled={isPlaying}
         >
           ▶ Play
@@ -99,7 +67,7 @@ function SimulationControls() {
         <button
           type="button"
           className="simulation-button"
-          onClick={handlePause}
+          onClick={onPause}
           disabled={!isPlaying}
         >
           Ⅱ Pause
@@ -108,7 +76,7 @@ function SimulationControls() {
         <button
           type="button"
           className="simulation-button"
-          onClick={handleReset}
+          onClick={onReset}
         >
           ↻ Reset
         </button>
@@ -120,7 +88,7 @@ function SimulationControls() {
         <select
           id="simulation-speed"
           value={speed}
-          onChange={(event) => setSpeed(Number(event.target.value))}
+          onChange={(event) => onSpeedChange(Number(event.target.value))}
         >
           <option value="0.5">0.5x</option>
           <option value="1">1x</option>
