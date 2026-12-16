@@ -202,11 +202,19 @@ function TurbineScene({ isPlaying, speed, resetSignal }) {
       <Environment preset="city" />
 
       <OrbitControls
+        makeDefault
+        target={[0, 0, 0]}
         enablePan={true}
         enableZoom={true}
         enableRotate={true}
-        minDistance={3}
-        maxDistance={12}
+        enableDamping={true}
+        dampingFactor={0.05}
+        rotateSpeed={0.7}
+        zoomSpeed={0.8}
+        minDistance={4}
+        maxDistance={10}
+        minPolarAngle={Math.PI / 4}
+        maxPolarAngle={(Math.PI * 3) / 4}
       />
     </Canvas>
   )
