@@ -64,9 +64,23 @@ class ModelInfoResponse(BaseModel):
 
 
 class TimelineResponse(BaseModel):
-    """Ordered simulation snapshots across the 0s-10s playback window."""
+    """Ordered simulation snapshots across the 0s-60s playback window."""
 
     steps: int
     t_start: float
     t_end: float
     frames: list[SimulationResponse]
+
+
+class ThermalAlertResponse(BaseModel):
+    """Thermal hotspot and safety alert status at simulation timestamp t."""
+
+    t: float
+    unit: str = "K"
+    status: str
+    max_temp: float
+    avg_temp: float
+    warning_threshold: float
+    critical_threshold: float
+    hotspot: SimulationPoint
+    message: str

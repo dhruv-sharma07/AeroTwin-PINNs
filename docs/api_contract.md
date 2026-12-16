@@ -102,3 +102,22 @@ Interactive Swagger UI: `http://127.0.0.1:8000/docs`
   ]
 }
 ```
+
+---
+
+## 6. Thermal Hotspot & Overheat Alerts
+* **`GET /api/v1/alerts?t=60.0&num_points=30&warning_threshold=600&critical_threshold=680`**
+* **Response (`200 OK`):**
+```json
+{
+  "t": 60.0,
+  "unit": "K",
+  "status": "CRITICAL",
+  "max_temp": 697.12,
+  "avg_temp": 664.28,
+  "warning_threshold": 600.0,
+  "critical_threshold": 680.0,
+  "hotspot": { "x": -0.5, "y": 0.0, "z": 0.0, "temperature": 697.12 },
+  "message": "Critical overheat alert at (x=-0.5, y=0.0, z=0.0) reaching 697.12 K."
+}
+```

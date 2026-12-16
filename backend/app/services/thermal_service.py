@@ -74,3 +74,49 @@ def simulate_timeline(
         "t_end": t_end,
         "frames": frames,
     }
+
+
+def classify_thermal_status(
+    max_temp: float,
+    warning_threshold: float = 600.0,
+    critical_threshold: float = 680.0,
+) -> str:
+    """Classify turbine thermal safety state based on peak temperature."""
+    if max_temp >= critical_threshold:
+        return "CRITICAL"
+    if max_temp >= warning_threshold:
+        return "WARNING"
+    return "NORMAL"
+
+
+def evaluate_thermal_alerts(
+    t: float,
+    num_points: int = 30,
+    warning_threshold: float = 600.0,
+    critical_threshold: float = 680.0,
+) -> dict:
+    """Locate the hottest blade coordinate at time t and generate an alert summary."""
+    snapshot = simulate_turbine_snapshot(t=t, num_points=num_points)
+    hotspot = max(snapshot["points"], key=lambda pt: pt["temperature"])
+    max_temp = snapshot["max_temp"]
+    status = classify_thermal_status(
+        max_temp=max_temp,
+        warning_threshold=warning_threshold,
+        critical_threshold=critical_threshold,
+    )
+    messages = {
+        "NORMAL": f"All blade points within safe operating range (peak {max_temp} K).",
+        "WARNING": f"Elevated thermal load detected near z={hotspot['z']} (peak {max_temp} K).",
+        "CRITICAL": f"Critical overheat alert at (x={hotspot['x']}, y={hotspot['y']}, z={hotspot['z']}) reaching {max_temp} K.",
+    }
+    return {
+        "t": t,
+        "unit": snapshot["unit"],
+        "status": status,
+        "max_temp": max_temp,
+        "avg_temp": snapshot["avg_temp"],
+        "warning_threshold": warning_threshold,
+        "critical_threshold": critical_threshold,
+        "hotspot": hotspot,
+        "message": messages[status],
+    }

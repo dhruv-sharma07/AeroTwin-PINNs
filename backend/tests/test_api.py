@@ -69,3 +69,24 @@ def test_simulate_timeline_returns_ordered_frames() -> None:
 def test_simulate_timeline_rejects_invalid_steps() -> None:
     response = client.get("/api/v1/simulate-timeline?steps=1")
     assert response.status_code == 422
+
+
+def test_alerts_normal_at_start() -> None:
+    response = client.get("/api/v1/alerts?t=0.0&num_points=20")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "NORMAL"
+    assert body["hotspot"]["temperature"] == body["max_temp"]
+
+
+def test_alerts_critical_at_high_time() -> None:
+    response = client.get("/api/v1/alerts?t=60.0&num_points=20")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "CRITICAL"
+    assert body["max_temp"] >= body["critical_threshold"]
+
+
+def test_alerts_rejects_inverted_thresholds() -> None:
+    response = client.get("/api/v1/alerts?t=5.0&warning_threshold=700&critical_threshold=650")
+    assert response.status_code == 422
