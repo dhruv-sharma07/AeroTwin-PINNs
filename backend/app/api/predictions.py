@@ -1,16 +1,18 @@
 """Thermal prediction and simulation API routes."""
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException, Query
 
 from backend.app.schemas.prediction import (
     ModelInfoResponse,
     PredictionRequest,
     PredictionResponse,
     SimulationResponse,
+    ThermalAlertResponse,
     TimelineResponse,
 )
 from backend.app.services.thermal_service import (
     MAX_SIMULATION_TIME,
+    evaluate_thermal_alerts,
     predict_point_temperature,
     simulate_timeline,
     simulate_turbine_snapshot,
@@ -74,3 +76,30 @@ def get_simulation_timeline(
     """Return cached time-series snapshots across 0s..t_end for frontend slider playback."""
     timeline = simulate_timeline(steps=steps, num_points=num_points, t_end=t_end)
     return TimelineResponse(**timeline)
+
+
+@router.get("/alerts", response_model=ThermalAlertResponse)
+def get_thermal_alerts(
+    t: float = Query(
+        0.0,
+        ge=0.0,
+        le=MAX_SIMULATION_TIME,
+        description=f"Simulation time in seconds (0 to {int(MAX_SIMULATION_TIME)})",
+    ),
+    num_points: int = Query(30, ge=5, le=500, description="Number of blade sample points"),
+    warning_threshold: float = Query(600.0, ge=300.0, description="Warning temperature in Kelvin"),
+    critical_threshold: float = Query(680.0, ge=300.0, description="Critical temperature in Kelvin"),
+) -> ThermalAlertResponse:
+    """Detect the hottest blade coordinate at time t and classify thermal alert severity."""
+    if critical_threshold <= warning_threshold:
+        raise HTTPException(
+            status_code=422,
+            detail="critical_threshold must be greater than warning_threshold",
+        )
+    alert = evaluate_thermal_alerts(
+        t=t,
+        num_points=num_points,
+        warning_threshold=warning_threshold,
+        critical_threshold=critical_threshold,
+    )
+    return ThermalAlertResponse(**alert)
