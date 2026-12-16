@@ -13,7 +13,7 @@ function Turbine({ isPlaying, speed, resetSignal }) {
     }
   })
 
-  // Return the rotor to its starting position when Reset is clicked.
+  // Reset the rotor position.
   useEffect(() => {
     if (rotorRef.current) {
       rotorRef.current.rotation.y = 0
@@ -25,56 +25,155 @@ function Turbine({ isPlaying, speed, resetSignal }) {
       {/* Main turbine casing */}
       <mesh>
         <cylinderGeometry args={[1.5, 1.5, 3.5, 64]} />
-        <meshStandardMaterial color="#64748b" metalness={0.7} roughness={0.3} />
+        <meshStandardMaterial
+          color="#64748b"
+          metalness={0.8}
+          roughness={0.3}
+        />
       </mesh>
 
       {/* Front casing ring */}
       <mesh position={[0, -1.78, 0]}>
-        <torusGeometry args={[1.5, 0.12, 16, 64]} />
-        <meshStandardMaterial color="#38bdf8" metalness={0.7} roughness={0.25} />
+        <torusGeometry args={[1.5, 0.14, 16, 64]} />
+        <meshStandardMaterial
+          color="#38bdf8"
+          metalness={0.8}
+          roughness={0.2}
+        />
       </mesh>
 
       {/* Rear casing ring */}
       <mesh position={[0, 1.78, 0]}>
-        <torusGeometry args={[1.5, 0.12, 16, 64]} />
-        <meshStandardMaterial color="#38bdf8" metalness={0.7} roughness={0.25} />
+        <torusGeometry args={[1.5, 0.14, 16, 64]} />
+        <meshStandardMaterial
+          color="#38bdf8"
+          metalness={0.8}
+          roughness={0.2}
+        />
       </mesh>
 
-      {/* Rotating rotor: hub and blades */}
-      <group ref={rotorRef} position={[0, -1.95, 0]}>
-        <mesh>
-          <cylinderGeometry args={[0.28, 0.28, 0.3, 32]} />
-          <meshStandardMaterial color="#e2e8f0" metalness={0.8} roughness={0.2} />
-        </mesh>
+      {/* Inner front rim */}
+      <mesh position={[0, -1.79, 0]}>
+        <torusGeometry args={[1.25, 0.045, 12, 64]} />
+        <meshStandardMaterial
+          color="#cbd5e1"
+          metalness={0.9}
+          roughness={0.2}
+        />
+      </mesh>
 
-        {Array.from({ length: 10 }).map((_, index) => {
-          const angle = (index / 10) * Math.PI * 2
+      {/* Casing bolts on front and rear rings */}
+      {[ -1.86, 1.86 ].map((yPosition, sideIndex) =>
+        Array.from({ length: 12 }).map((_, index) => {
+          const angle = (index / 12) * Math.PI * 2
 
           return (
             <mesh
+              key={`${sideIndex}-${index}`}
+              position={[
+                Math.cos(angle) * 1.36,
+                yPosition,
+                Math.sin(angle) * 1.36,
+              ]}
+            >
+              <sphereGeometry args={[0.055, 12, 12]} />
+              <meshStandardMaterial
+                color="#e2e8f0"
+                metalness={0.9}
+                roughness={0.2}
+              />
+            </mesh>
+          )
+        })
+      )}
+
+      {/* Rotating rotor assembly */}
+      <group ref={rotorRef} position={[0, -1.95, 0]}>
+        {/* Central rotor hub */}
+        <mesh>
+          <cylinderGeometry args={[0.34, 0.34, 0.38, 40]} />
+          <meshStandardMaterial
+            color="#e2e8f0"
+            metalness={0.9}
+            roughness={0.2}
+          />
+        </mesh>
+
+        {/* Hub center cap */}
+        <mesh position={[0, -0.21, 0]}>
+          <cylinderGeometry args={[0.2, 0.2, 0.08, 32]} />
+          <meshStandardMaterial
+            color="#38bdf8"
+            metalness={0.8}
+            roughness={0.2}
+          />
+        </mesh>
+
+        {/* Twelve rotor blades */}
+        {Array.from({ length: 12 }).map((_, index) => {
+          const angle = (index / 12) * Math.PI * 2
+
+          return (
+            <group
               key={index}
               position={[
-                Math.cos(angle) * 0.55,
+                Math.cos(angle) * 0.62,
                 0,
-                Math.sin(angle) * 0.55,
+                Math.sin(angle) * 0.62,
               ]}
               rotation={[0, -angle, 0]}
             >
-              <boxGeometry args={[0.12, 0.12, 0.85]} />
-              <meshStandardMaterial
-                color="#38bdf8"
-                metalness={0.65}
-                roughness={0.3}
-              />
-            </mesh>
+              {/* Main blade */}
+              <mesh>
+                <boxGeometry args={[0.16, 0.12, 0.95]} />
+                <meshStandardMaterial
+                  color="#38bdf8"
+                  metalness={0.75}
+                  roughness={0.25}
+                />
+              </mesh>
+
+              {/* Blade tip detail */}
+              <mesh position={[0, 0, 0.43]}>
+                <boxGeometry args={[0.18, 0.14, 0.12]} />
+                <meshStandardMaterial
+                  color="#e2e8f0"
+                  metalness={0.85}
+                  roughness={0.2}
+                />
+              </mesh>
+            </group>
           )
         })}
       </group>
 
       {/* Central shaft */}
-      <mesh position={[0, 0, 0]}>
-        <cylinderGeometry args={[0.18, 0.18, 4.5, 32]} />
-        <meshStandardMaterial color="#94a3b8" metalness={0.8} roughness={0.2} />
+      <mesh>
+        <cylinderGeometry args={[0.18, 0.18, 4.5, 40]} />
+        <meshStandardMaterial
+          color="#94a3b8"
+          metalness={0.9}
+          roughness={0.2}
+        />
+      </mesh>
+
+      {/* Shaft end details */}
+      <mesh position={[0, 2.28, 0]}>
+        <cylinderGeometry args={[0.24, 0.24, 0.12, 32]} />
+        <meshStandardMaterial
+          color="#cbd5e1"
+          metalness={0.9}
+          roughness={0.2}
+        />
+      </mesh>
+
+      <mesh position={[0, -2.28, 0]}>
+        <cylinderGeometry args={[0.24, 0.24, 0.12, 32]} />
+        <meshStandardMaterial
+          color="#cbd5e1"
+          metalness={0.9}
+          roughness={0.2}
+        />
       </mesh>
     </group>
   )
@@ -88,7 +187,11 @@ function TurbineScene({ isPlaying, speed, resetSignal }) {
     >
       <ambientLight intensity={1.2} />
       <directionalLight position={[5, 8, 5]} intensity={2} />
-      <pointLight position={[-5, -3, -5]} intensity={1} color="#38bdf8" />
+      <pointLight
+        position={[-5, -3, -5]}
+        intensity={1}
+        color="#38bdf8"
+      />
 
       <Turbine
         isPlaying={isPlaying}
