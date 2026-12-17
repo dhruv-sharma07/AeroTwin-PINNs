@@ -2,8 +2,6 @@
 
 from pydantic import BaseModel, Field
 
-from backend.app.services.thermal_service import MAX_SIMULATION_TIME
-
 
 class PredictionRequest(BaseModel):
     """Spatial-temporal coordinates on the turbine blade."""
@@ -11,12 +9,7 @@ class PredictionRequest(BaseModel):
     x: float = Field(..., description="X spatial coordinate (normalized)")
     y: float = Field(..., description="Y spatial coordinate (normalized)")
     z: float = Field(..., description="Z spatial coordinate (normalized)")
-    t: float = Field(
-        ...,
-        ge=0.0,
-        le=MAX_SIMULATION_TIME,
-        description=f"Simulation time in seconds (0 to {int(MAX_SIMULATION_TIME)})",
-    )
+    t: float = Field(..., ge=0.0, le=10.0, description="Simulation time in seconds (0 to 10)")
 
 
 class PredictionResponse(BaseModel):
@@ -64,23 +57,9 @@ class ModelInfoResponse(BaseModel):
 
 
 class TimelineResponse(BaseModel):
-    """Ordered simulation snapshots across the 0s-60s playback window."""
+    """Ordered simulation snapshots across the 0s-10s playback window."""
 
     steps: int
     t_start: float
     t_end: float
     frames: list[SimulationResponse]
-
-
-class ThermalAlertResponse(BaseModel):
-    """Thermal hotspot and safety alert status at simulation timestamp t."""
-
-    t: float
-    unit: str = "K"
-    status: str
-    max_temp: float
-    avg_temp: float
-    warning_threshold: float
-    critical_threshold: float
-    hotspot: SimulationPoint
-    message: str

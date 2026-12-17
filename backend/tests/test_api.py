@@ -1,7 +1,6 @@
 """Tests for the AeroTwin FastAPI backend."""
 
 from fastapi.testclient import TestClient
-from starlette.websockets import WebSocketDisconnect
 
 from backend.app.main import app
 
@@ -33,16 +32,16 @@ def test_predict_rejects_out_of_range_time() -> None:
 
 
 def test_simulate_snapshot_returns_stats_and_points() -> None:
-    response = client.get("/api/v1/simulate?t=25.0&num_points=20")
+    response = client.get("/api/v1/simulate?t=5.0&num_points=20")
     assert response.status_code == 200
     body = response.json()
-    assert body["t"] == 25.0
+    assert body["t"] == 5.0
     assert len(body["points"]) == 20
     assert body["min_temp"] <= body["avg_temp"] <= body["max_temp"]
 
 
 def test_simulate_rejects_invalid_time() -> None:
-    response = client.get("/api/v1/simulate?t=65.0")
+    response = client.get("/api/v1/simulate?t=15.0")
     assert response.status_code == 422
 
 
@@ -51,56 +50,22 @@ def test_model_info_endpoint() -> None:
     assert response.status_code == 200
     body = response.json()
     assert body["status"] == "ready"
-    assert body["supported_time_range"] == [0.0, 60.0]
+    assert body["supported_time_range"] == [0.0, 10.0]
 
 
 def test_simulate_timeline_returns_ordered_frames() -> None:
-    response = client.get("/api/v1/simulate-timeline?steps=13&num_points=10")
+    response = client.get("/api/v1/simulate-timeline?steps=11&num_points=10")
     assert response.status_code == 200
     body = response.json()
-    assert body["steps"] == 13
+    assert body["steps"] == 11
     assert body["t_start"] == 0.0
-    assert body["t_end"] == 60.0
-    assert len(body["frames"]) == 13
+    assert body["t_end"] == 10.0
+    assert len(body["frames"]) == 11
     assert body["frames"][0]["t"] == 0.0
-    assert body["frames"][-1]["t"] == 60.0
+    assert body["frames"][-1]["t"] == 10.0
     assert body["frames"][-1]["avg_temp"] > body["frames"][0]["avg_temp"]
 
 
 def test_simulate_timeline_rejects_invalid_steps() -> None:
     response = client.get("/api/v1/simulate-timeline?steps=1")
     assert response.status_code == 422
-
-
-def test_alerts_normal_at_start() -> None:
-    response = client.get("/api/v1/alerts?t=0.0&num_points=20")
-    assert response.status_code == 200
-    body = response.json()
-    assert body["status"] == "NORMAL"
-    assert body["hotspot"]["temperature"] == body["max_temp"]
-
-
-def test_alerts_critical_at_high_time() -> None:
-    response = client.get("/api/v1/alerts?t=60.0&num_points=20")
-    assert response.status_code == 200
-    body = response.json()
-    assert body["status"] == "CRITICAL"
-    assert body["max_temp"] >= body["critical_threshold"]
-
-
-def test_alerts_rejects_inverted_thresholds() -> None:
-    response = client.get("/api/v1/alerts?t=5.0&warning_threshold=700&critical_threshold=650")
-    assert response.status_code == 422
-
-
-def test_websocket_stream_simulation() -> None:
-    frames = []
-    with client.websocket_connect("/ws/simulate?start_t=0&end_t=4&step=2&delay=0&num_points=10") as ws:
-        while True:
-            try:
-                frames.append(ws.receive_json())
-            except WebSocketDisconnect:
-                break
-
-    assert [f["t"] for f in frames] == [0.0, 2.0, 4.0]
-    assert all("status" in f and "hotspot" in f for f in frames)
