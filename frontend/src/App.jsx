@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import './App.css'
 import TurbineScene from './components/TurbineScene'
 import SimulationControls from './components/SimulationControls'
+import { getTemperatureColor } from './utils/temperatureColor'
 
 const SIMULATION_DURATION = 60
 
@@ -11,6 +12,9 @@ function App() {
   const [isPlaying, setIsPlaying] = useState(false)
   const [speed, setSpeed] = useState(1)
   const [resetSignal, setResetSignal] = useState(0)
+  const [temperature, setTemperature] = useState(60)
+
+  const temperatureColor = getTemperatureColor(temperature)
 
   // Automatically advance simulation time.
   useEffect(() => {
@@ -30,7 +34,7 @@ function App() {
     return () => clearInterval(interval)
   }, [isPlaying, speed, simulationTime])
 
-  // Actual playing status, including automatic stopping at 60 seconds.
+  // Actual playing status.
   const simulationIsPlaying =
     isPlaying && simulationTime < SIMULATION_DURATION
 
@@ -58,6 +62,10 @@ function App() {
 
   const handleSpeedChange = (newSpeed) => {
     setSpeed(newSpeed)
+  }
+
+  const handleTemperatureChange = (event) => {
+    setTemperature(Number(event.target.value))
   }
 
   return (
@@ -167,11 +175,11 @@ function App() {
                 </div>
 
                 <div className="metric-value">
-                  --
+                  {temperature} °C
                 </div>
 
                 <div className="metric-description">
-                  Awaiting model output
+                  Demo temperature
                 </div>
               </div>
 
@@ -203,6 +211,7 @@ function App() {
                 isPlaying={simulationIsPlaying}
                 speed={speed}
                 resetSignal={resetSignal}
+                temperature={temperature}
               />
             </div>
 
@@ -214,17 +223,86 @@ function App() {
           {/* Bottom Dashboard Panels */}
           <section className="bottom-grid">
 
+            {/* Temperature Controls */}
             <div className="info-panel">
               <h2 className="section-title">
                 Temperature Distribution
               </h2>
 
-              <p>
-                Temperature heatmap and simulation results
-                will appear here once model data is available.
+              <p className="metric-description">
+                Interactive temperature visualization (demo data)
               </p>
+
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '12px',
+                  margin: '20px 0',
+                }}
+              >
+                <div
+                  style={{
+                    width: '42px',
+                    height: '42px',
+                    borderRadius: '8px',
+                    backgroundColor: temperatureColor,
+                    border: '1px solid #94a3b8',
+                  }}
+                />
+
+                <div>
+                  <div className="metric-label">
+                    CURRENT TEMPERATURE
+                  </div>
+
+                  <div className="metric-value">
+                    {temperature} °C
+                  </div>
+
+                  <div className="metric-description">
+                    {temperatureColor}
+                  </div>
+                </div>
+              </div>
+
+              <label
+                htmlFor="temperature-slider"
+                className="metric-label"
+              >
+                ADJUST TEMPERATURE
+              </label>
+
+              <input
+                id="temperature-slider"
+                type="range"
+                min="20"
+                max="100"
+                step="1"
+                value={temperature}
+                onChange={handleTemperatureChange}
+                style={{
+                  width: '100%',
+                  margin: '16px 0',
+                  accentColor: temperatureColor,
+                  cursor: 'pointer',
+                }}
+              />
+
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  fontSize: '12px',
+                }}
+              >
+                <span>20°C — Blue</span>
+                <span>100°C — Red</span>
+              </div>
+
             </div>
 
+            {/* Simulation Controls */}
             <div className="info-panel">
               <SimulationControls
                 simulationTime={simulationTime}
