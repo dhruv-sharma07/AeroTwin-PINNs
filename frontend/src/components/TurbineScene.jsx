@@ -2,18 +2,20 @@
 import { useEffect, useRef } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { OrbitControls, Environment } from '@react-three/drei'
+import { getTemperatureColor } from '../utils/temperatureColor'
 
-function Turbine({ isPlaying, speed, resetSignal }) {
+function Turbine({ isPlaying, speed, resetSignal, temperature }) {
   const rotorRef = useRef()
 
-  // Rotate the rotor while the simulation is playing.
+  // Get the casing color from the current temperature.
+  const casingColor = getTemperatureColor(temperature)
+
   useFrame((_, delta) => {
     if (isPlaying && rotorRef.current) {
       rotorRef.current.rotation.y += delta * 2 * speed
     }
   })
 
-  // Reset the rotor position.
   useEffect(() => {
     if (rotorRef.current) {
       rotorRef.current.rotation.y = 0
@@ -22,11 +24,11 @@ function Turbine({ isPlaying, speed, resetSignal }) {
 
   return (
     <group rotation={[0, 0, Math.PI / 2]}>
-      {/* Main turbine casing */}
+      {/* Main turbine casing - temperature responsive */}
       <mesh>
         <cylinderGeometry args={[1.5, 1.5, 3.5, 64]} />
         <meshStandardMaterial
-          color="#64748b"
+          color={casingColor}
           metalness={0.8}
           roughness={0.3}
         />
@@ -62,8 +64,8 @@ function Turbine({ isPlaying, speed, resetSignal }) {
         />
       </mesh>
 
-      {/* Casing bolts on front and rear rings */}
-      {[ -1.86, 1.86 ].map((yPosition, sideIndex) =>
+      {/* Casing bolts */}
+      {[-1.86, 1.86].map((yPosition, sideIndex) =>
         Array.from({ length: 12 }).map((_, index) => {
           const angle = (index / 12) * Math.PI * 2
 
@@ -89,7 +91,6 @@ function Turbine({ isPlaying, speed, resetSignal }) {
 
       {/* Rotating rotor assembly */}
       <group ref={rotorRef} position={[0, -1.95, 0]}>
-        {/* Central rotor hub */}
         <mesh>
           <cylinderGeometry args={[0.34, 0.34, 0.38, 40]} />
           <meshStandardMaterial
@@ -99,7 +100,6 @@ function Turbine({ isPlaying, speed, resetSignal }) {
           />
         </mesh>
 
-        {/* Hub center cap */}
         <mesh position={[0, -0.21, 0]}>
           <cylinderGeometry args={[0.2, 0.2, 0.08, 32]} />
           <meshStandardMaterial
@@ -123,7 +123,6 @@ function Turbine({ isPlaying, speed, resetSignal }) {
               ]}
               rotation={[0, -angle, 0]}
             >
-              {/* Main blade */}
               <mesh>
                 <boxGeometry args={[0.16, 0.12, 0.95]} />
                 <meshStandardMaterial
@@ -133,7 +132,6 @@ function Turbine({ isPlaying, speed, resetSignal }) {
                 />
               </mesh>
 
-              {/* Blade tip detail */}
               <mesh position={[0, 0, 0.43]}>
                 <boxGeometry args={[0.18, 0.14, 0.12]} />
                 <meshStandardMaterial
@@ -179,7 +177,12 @@ function Turbine({ isPlaying, speed, resetSignal }) {
   )
 }
 
-function TurbineScene({ isPlaying, speed, resetSignal }) {
+function TurbineScene({
+  isPlaying,
+  speed,
+  resetSignal,
+  temperature = 60,
+}) {
   return (
     <Canvas
       camera={{ position: [5, 4, 6], fov: 45 }}
@@ -197,6 +200,7 @@ function TurbineScene({ isPlaying, speed, resetSignal }) {
         isPlaying={isPlaying}
         speed={speed}
         resetSignal={resetSignal}
+        temperature={temperature}
       />
 
       <Environment preset="city" />
