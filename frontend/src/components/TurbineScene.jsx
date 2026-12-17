@@ -4,11 +4,35 @@ import { Canvas, useFrame } from '@react-three/fiber'
 import { OrbitControls, Environment } from '@react-three/drei'
 import { getTemperatureColor } from '../utils/temperatureColor'
 
+// Keep regional temperatures within the supported range.
+function getPartTemperature(baseTemperature, offset = 0) {
+  return Math.max(
+    20,
+    Math.min(100, baseTemperature + offset)
+  )
+}
+
 function Turbine({ isPlaying, speed, resetSignal, temperature }) {
   const rotorRef = useRef()
 
-  // Get the casing color from the current temperature.
+  // Different regions of the turbine have different demo temperatures.
   const casingColor = getTemperatureColor(temperature)
+
+  const frontRingColor = getTemperatureColor(
+    getPartTemperature(temperature, -12)
+  )
+
+  const rearRingColor = getTemperatureColor(
+    getPartTemperature(temperature, 10)
+  )
+
+  const shaftColor = getTemperatureColor(
+    getPartTemperature(temperature, -8)
+  )
+
+  const hubColor = getTemperatureColor(
+    getPartTemperature(temperature, 5)
+  )
 
   useFrame((_, delta) => {
     if (isPlaying && rotorRef.current) {
@@ -24,7 +48,7 @@ function Turbine({ isPlaying, speed, resetSignal, temperature }) {
 
   return (
     <group rotation={[0, 0, Math.PI / 2]}>
-      {/* Main turbine casing - temperature responsive */}
+      {/* Main turbine casing */}
       <mesh>
         <cylinderGeometry args={[1.5, 1.5, 3.5, 64]} />
         <meshStandardMaterial
@@ -38,7 +62,7 @@ function Turbine({ isPlaying, speed, resetSignal, temperature }) {
       <mesh position={[0, -1.78, 0]}>
         <torusGeometry args={[1.5, 0.14, 16, 64]} />
         <meshStandardMaterial
-          color="#38bdf8"
+          color={frontRingColor}
           metalness={0.8}
           roughness={0.2}
         />
@@ -48,7 +72,7 @@ function Turbine({ isPlaying, speed, resetSignal, temperature }) {
       <mesh position={[0, 1.78, 0]}>
         <torusGeometry args={[1.5, 0.14, 16, 64]} />
         <meshStandardMaterial
-          color="#38bdf8"
+          color={rearRingColor}
           metalness={0.8}
           roughness={0.2}
         />
@@ -91,10 +115,11 @@ function Turbine({ isPlaying, speed, resetSignal, temperature }) {
 
       {/* Rotating rotor assembly */}
       <group ref={rotorRef} position={[0, -1.95, 0]}>
+        {/* Rotor hub */}
         <mesh>
           <cylinderGeometry args={[0.34, 0.34, 0.38, 40]} />
           <meshStandardMaterial
-            color="#e2e8f0"
+            color={hubColor}
             metalness={0.9}
             roughness={0.2}
           />
@@ -103,15 +128,34 @@ function Turbine({ isPlaying, speed, resetSignal, temperature }) {
         <mesh position={[0, -0.21, 0]}>
           <cylinderGeometry args={[0.2, 0.2, 0.08, 32]} />
           <meshStandardMaterial
-            color="#38bdf8"
+            color={rearRingColor}
             metalness={0.8}
             roughness={0.2}
           />
         </mesh>
 
-        {/* Twelve rotor blades */}
+        {/* Twelve rotor blades with individual temperature zones */}
         {Array.from({ length: 12 }).map((_, index) => {
           const angle = (index / 12) * Math.PI * 2
+
+          // Create a smooth variation between neighboring blade temperatures.
+          const bladeTemperatureOffset = Math.sin(angle) * 20
+
+          const bladeTemperature = getPartTemperature(
+            temperature,
+            bladeTemperatureOffset
+          )
+
+          const bladeColor = getTemperatureColor(bladeTemperature)
+
+          const bladeTipTemperature = getPartTemperature(
+            bladeTemperature,
+            8
+          )
+
+          const bladeTipColor = getTemperatureColor(
+            bladeTipTemperature
+          )
 
           return (
             <group
@@ -123,19 +167,21 @@ function Turbine({ isPlaying, speed, resetSignal, temperature }) {
               ]}
               rotation={[0, -angle, 0]}
             >
+              {/* Main blade */}
               <mesh>
                 <boxGeometry args={[0.16, 0.12, 0.95]} />
                 <meshStandardMaterial
-                  color="#38bdf8"
+                  color={bladeColor}
                   metalness={0.75}
                   roughness={0.25}
                 />
               </mesh>
 
+              {/* Blade tip */}
               <mesh position={[0, 0, 0.43]}>
                 <boxGeometry args={[0.18, 0.14, 0.12]} />
                 <meshStandardMaterial
-                  color="#e2e8f0"
+                  color={bladeTipColor}
                   metalness={0.85}
                   roughness={0.2}
                 />
@@ -149,7 +195,7 @@ function Turbine({ isPlaying, speed, resetSignal, temperature }) {
       <mesh>
         <cylinderGeometry args={[0.18, 0.18, 4.5, 40]} />
         <meshStandardMaterial
-          color="#94a3b8"
+          color={shaftColor}
           metalness={0.9}
           roughness={0.2}
         />
@@ -159,7 +205,7 @@ function Turbine({ isPlaying, speed, resetSignal, temperature }) {
       <mesh position={[0, 2.28, 0]}>
         <cylinderGeometry args={[0.24, 0.24, 0.12, 32]} />
         <meshStandardMaterial
-          color="#cbd5e1"
+          color={hubColor}
           metalness={0.9}
           roughness={0.2}
         />
@@ -168,7 +214,7 @@ function Turbine({ isPlaying, speed, resetSignal, temperature }) {
       <mesh position={[0, -2.28, 0]}>
         <cylinderGeometry args={[0.24, 0.24, 0.12, 32]} />
         <meshStandardMaterial
-          color="#cbd5e1"
+          color={hubColor}
           metalness={0.9}
           roughness={0.2}
         />
