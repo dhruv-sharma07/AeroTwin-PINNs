@@ -121,3 +121,9 @@ Interactive Swagger UI: `http://127.0.0.1:8000/docs`
   "message": "Critical overheat alert at (x=-0.5, y=0.0, z=0.0) reaching 697.12 K."
 }
 ```
+
+---
+
+## 7. Live WebSocket Telemetry Stream
+* **`WS ws://127.0.0.1:8000/ws/simulate?start_t=0&end_t=60&step=2&delay=0.2`**
+* **Streams JSON packets** from `start_t` to `end_t` with `t`, `status`, `max_temp`, `avg_temp`, `hotspot`, and `message`.

@@ -1,6 +1,7 @@
 """Tests for the AeroTwin FastAPI backend."""
 
 from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
 
 from backend.app.main import app
 
@@ -90,3 +91,16 @@ def test_alerts_critical_at_high_time() -> None:
 def test_alerts_rejects_inverted_thresholds() -> None:
     response = client.get("/api/v1/alerts?t=5.0&warning_threshold=700&critical_threshold=650")
     assert response.status_code == 422
+
+
+def test_websocket_stream_simulation() -> None:
+    frames = []
+    with client.websocket_connect("/ws/simulate?start_t=0&end_t=4&step=2&delay=0&num_points=10") as ws:
+        while True:
+            try:
+                frames.append(ws.receive_json())
+            except WebSocketDisconnect:
+                break
+
+    assert [f["t"] for f in frames] == [0.0, 2.0, 4.0]
+    assert all("status" in f and "hotspot" in f for f in frames)
