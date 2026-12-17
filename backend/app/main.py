@@ -4,7 +4,6 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from backend.app.api.predictions import router as predictions_router
-from backend.app.api.stream import router as stream_router
 
 app = FastAPI(
     title="AeroTwin PINN API",
@@ -26,7 +25,6 @@ app.add_middleware(
 )
 
 app.include_router(predictions_router)
-app.include_router(stream_router)
 
 
 @app.get("/health", tags=["system"])
