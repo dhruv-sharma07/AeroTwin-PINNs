@@ -3,9 +3,17 @@ import { useEffect, useState } from 'react'
 import './App.css'
 import TurbineScene from './components/TurbineScene'
 import SimulationControls from './components/SimulationControls'
-import { getTemperatureColor } from './utils/temperatureColor'
+import {
+  getTemperatureColor,
+  MIN_TEMPERATURE,
+  MAX_TEMPERATURE,
+} from './utils/temperatureColor'
 
 const SIMULATION_DURATION = 60
+
+function clampTemperature(value) {
+  return Math.max(20, Math.min(100, value))
+}
 
 function App() {
   const [simulationTime, setSimulationTime] = useState(0)
@@ -16,6 +24,34 @@ function App() {
 
   const temperatureColor = getTemperatureColor(temperature)
 
+  // Calculate regional demo temperatures.
+  const regionalTemperatures = [
+    {
+      name: 'Main Casing',
+      value: temperature,
+    },
+    {
+      name: 'Front Ring',
+      value: clampTemperature(temperature - 12),
+    },
+    {
+      name: 'Rear Ring',
+      value: clampTemperature(temperature + 10),
+    },
+    {
+      name: 'Rotor Hub',
+      value: clampTemperature(temperature + 5),
+    },
+    {
+      name: 'Rotor Blades',
+      value: clampTemperature(temperature + 20),
+    },
+    {
+      name: 'Central Shaft',
+      value: clampTemperature(temperature - 8),
+    },
+  ]
+
   // Automatically advance simulation time.
   useEffect(() => {
     if (!isPlaying || simulationTime >= SIMULATION_DURATION) {
@@ -24,17 +60,13 @@ function App() {
 
     const interval = setInterval(() => {
       setSimulationTime((currentTime) =>
-        Math.min(
-          currentTime + 0.1 * speed,
-          SIMULATION_DURATION
-        )
+        Math.min(currentTime + 0.1 * speed, SIMULATION_DURATION)
       )
     }, 100)
 
     return () => clearInterval(interval)
   }, [isPlaying, speed, simulationTime])
 
-  // Actual playing status.
   const simulationIsPlaying =
     isPlaying && simulationTime < SIMULATION_DURATION
 
@@ -140,28 +172,18 @@ function App() {
             <div className="metrics-grid">
 
               <div className="metric-card">
-                <div className="metric-label">
-                  MODEL STATUS
-                </div>
-
-                <div className="metric-value">
-                  Ready
-                </div>
-
+                <div className="metric-label">MODEL STATUS</div>
+                <div className="metric-value">Ready</div>
                 <div className="metric-description">
                   Frontend initialized
                 </div>
               </div>
 
               <div className="metric-card">
-                <div className="metric-label">
-                  SIMULATION TIME
-                </div>
-
+                <div className="metric-label">SIMULATION TIME</div>
                 <div className="metric-value">
                   {simulationTime.toFixed(1)} s
                 </div>
-
                 <div className="metric-description">
                   {simulationIsPlaying
                     ? 'Simulation running'
@@ -170,28 +192,18 @@ function App() {
               </div>
 
               <div className="metric-card">
-                <div className="metric-label">
-                  TEMPERATURE
-                </div>
-
+                <div className="metric-label">TEMPERATURE</div>
                 <div className="metric-value">
                   {temperature} °C
                 </div>
-
                 <div className="metric-description">
                   Demo temperature
                 </div>
               </div>
 
               <div className="metric-card">
-                <div className="metric-label">
-                  MODEL ACCURACY
-                </div>
-
-                <div className="metric-value">
-                  --
-                </div>
-
+                <div className="metric-label">MODEL ACCURACY</div>
+                <div className="metric-value">--</div>
                 <div className="metric-description">
                   Awaiting validation results
                 </div>
@@ -220,18 +232,83 @@ function App() {
             </p>
           </section>
 
-          {/* Bottom Dashboard Panels */}
+          {/* Temperature Analytics */}
           <section className="bottom-grid">
 
-            {/* Temperature Controls */}
+            {/* Temperature Distribution */}
             <div className="info-panel">
               <h2 className="section-title">
                 Temperature Distribution
               </h2>
 
               <p className="metric-description">
-                Interactive temperature visualization (demo data)
+                Regional temperature readings
               </p>
+
+              <div style={{ marginTop: '22px' }}>
+                {regionalTemperatures.map((region) => {
+                  const color = getTemperatureColor(region.value)
+
+                  const percentage =
+                    ((region.value - MIN_TEMPERATURE) /
+                      (MAX_TEMPERATURE - MIN_TEMPERATURE)) * 100
+
+                  return (
+                    <div
+                      key={region.name}
+                      style={{ marginBottom: '20px' }}
+                    >
+                      <div
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          marginBottom: '7px',
+                        }}
+                      >
+                        <span className="metric-description">
+                          {region.name}
+                        </span>
+
+                        <strong style={{ fontSize: '13px' }}>
+                          {region.value} °C
+                        </strong>
+                      </div>
+
+                      <div
+                        style={{
+                          height: '10px',
+                          width: '100%',
+                          background: '#334155',
+                          borderRadius: '20px',
+                          overflow: 'hidden',
+                        }}
+                      >
+                        <div
+                          style={{
+                            width: `${percentage}%`,
+                            height: '100%',
+                            backgroundColor: color,
+                            borderRadius: '20px',
+                            transition: 'width 0.3s ease, background-color 0.3s ease',
+                          }}
+                        />
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+
+              <p className="metric-description">
+                Regional values are illustrative demo data.
+              </p>
+            </div>
+
+            {/* Temperature Legend and Controls */}
+            <div className="info-panel">
+              <h2 className="section-title">
+                Temperature Analytics
+              </h2>
 
               <div
                 style={{
@@ -243,8 +320,8 @@ function App() {
               >
                 <div
                   style={{
-                    width: '42px',
-                    height: '42px',
+                    width: '44px',
+                    height: '44px',
                     borderRadius: '8px',
                     backgroundColor: temperatureColor,
                     border: '1px solid #94a3b8',
@@ -253,7 +330,7 @@ function App() {
 
                 <div>
                   <div className="metric-label">
-                    CURRENT TEMPERATURE
+                    BASE TEMPERATURE
                   </div>
 
                   <div className="metric-value">
@@ -276,8 +353,8 @@ function App() {
               <input
                 id="temperature-slider"
                 type="range"
-                min="20"
-                max="100"
+                min={MIN_TEMPERATURE}
+                max={MAX_TEMPERATURE}
                 step="1"
                 value={temperature}
                 onChange={handleTemperatureChange}
@@ -296,13 +373,51 @@ function App() {
                   fontSize: '12px',
                 }}
               >
-                <span>20°C — Blue</span>
-                <span>100°C — Red</span>
+                <span>20°C</span>
+                <span>100°C</span>
+              </div>
+
+              {/* Temperature Legend */}
+              <h3
+                style={{
+                  fontSize: '14px',
+                  marginTop: '28px',
+                  marginBottom: '12px',
+                }}
+              >
+                Temperature Color Legend
+              </h3>
+
+              <div
+                style={{
+                  height: '15px',
+                  borderRadius: '20px',
+                  background:
+                    'linear-gradient(to right, #2563EB, #06B6D4, #22C55E, #EAB308, #EF4444)',
+                }}
+              />
+
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  marginTop: '8px',
+                  fontSize: '11px',
+                }}
+              >
+                <span>20°C Blue</span>
+                <span>40°C Cyan</span>
+                <span>60°C Green</span>
+                <span>80°C Yellow</span>
+                <span>100°C Red</span>
               </div>
 
             </div>
 
-            {/* Simulation Controls */}
+          </section>
+
+          {/* Simulation Controls */}
+          <section className="bottom-grid">
             <div className="info-panel">
               <SimulationControls
                 simulationTime={simulationTime}
@@ -315,7 +430,6 @@ function App() {
                 onSpeedChange={handleSpeedChange}
               />
             </div>
-
           </section>
 
         </main>
