@@ -84,3 +84,19 @@ class ThermalAlertResponse(BaseModel):
     critical_threshold: float
     hotspot: SimulationPoint
     message: str
+
+
+class TurbineRegions(BaseModel):
+    main_casing: float
+    front_ring: float
+    rear_ring: float
+    rotor_hub: float
+    rotor_blades: float
+    central_shaft: float
+
+
+class RegionsResponse(BaseModel):
+    simulation_time: float
+    temperature_unit: str
+    mode: str = "mock-baseline"
+    regions: TurbineRegions

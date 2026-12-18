@@ -120,3 +120,31 @@ def evaluate_thermal_alerts(
         "hotspot": hotspot,
         "message": messages[status],
     }
+
+
+TURBINE_REGION_COORDS: dict[str, tuple[float, float, float]] = {
+    "main_casing": (0.0, 0.35, 0.0),
+    "front_ring": (0.0, 0.0, -0.9),
+    "rear_ring": (0.0, 0.0, 0.9),
+    "rotor_hub": (0.0, 0.0, -0.75),
+    "rotor_blades": (0.35, 0.15, -0.75),
+    "central_shaft": (0.0, 0.0, 0.0),
+}
+
+
+def kelvin_to_celsius(temp_k: float) -> float:
+    return round(temp_k - 273.15, 2)
+
+
+def get_regional_temperatures(t: float, unit: str = "C") -> dict:
+    regions = {}
+    for name, (x, y, z) in TURBINE_REGION_COORDS.items():
+        temp_k = predict_point_temperature(x, y, z, t)
+        regions[name] = kelvin_to_celsius(temp_k) if unit == "C" else round(temp_k, 2)
+
+    return {
+        "simulation_time": t,
+        "temperature_unit": unit,
+        "mode": "mock-baseline",
+        "regions": regions,
+    }

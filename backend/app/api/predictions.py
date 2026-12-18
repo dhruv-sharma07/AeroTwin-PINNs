@@ -1,11 +1,14 @@
 """Thermal prediction and simulation API routes."""
 
+from typing import Literal
+
 from fastapi import APIRouter, HTTPException, Query
 
 from backend.app.schemas.prediction import (
     ModelInfoResponse,
     PredictionRequest,
     PredictionResponse,
+    RegionsResponse,
     SimulationResponse,
     ThermalAlertResponse,
     TimelineResponse,
@@ -13,6 +16,7 @@ from backend.app.schemas.prediction import (
 from backend.app.services.thermal_service import (
     MAX_SIMULATION_TIME,
     evaluate_thermal_alerts,
+    get_regional_temperatures,
     predict_point_temperature,
     simulate_timeline,
     simulate_turbine_snapshot,
@@ -103,3 +107,13 @@ def get_thermal_alerts(
         critical_threshold=critical_threshold,
     )
     return ThermalAlertResponse(**alert)
+
+
+@router.get("/regions", response_model=RegionsResponse)
+def get_turbine_regions(
+    t: float = Query(0.0, ge=0.0, le=MAX_SIMULATION_TIME),
+    unit: Literal["C", "K"] = Query("C"),
+) -> RegionsResponse:
+    """Return temperatures for the 6 turbine regions shown in the 3D UI."""
+    data = get_regional_temperatures(t=t, unit=unit)
+    return RegionsResponse(**data)
