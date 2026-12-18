@@ -104,3 +104,29 @@ def test_websocket_stream_simulation() -> None:
 
     assert [f["t"] for f in frames] == [0.0, 2.0, 4.0]
     assert all("status" in f and "hotspot" in f for f in frames)
+
+
+def test_regions_returns_six_turbine_parts_in_celsius() -> None:
+    response = client.get("/api/v1/regions?t=12.5&unit=C")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["simulation_time"] == 12.5
+    assert body["temperature_unit"] == "C"
+    expected_keys = {
+        "main_casing",
+        "front_ring",
+        "rear_ring",
+        "rotor_hub",
+        "rotor_blades",
+        "central_shaft",
+    }
+    assert set(body["regions"].keys()) == expected_keys
+
+
+def test_regions_supports_kelvin_and_rejects_bad_unit() -> None:
+    c_val = client.get("/api/v1/regions?t=5.0&unit=C").json()["regions"]["central_shaft"]
+    k_val = client.get("/api/v1/regions?t=5.0&unit=K").json()["regions"]["central_shaft"]
+    assert abs((k_val - c_val) - 273.15) < 0.05
+
+    bad = client.get("/api/v1/regions?t=5.0&unit=F")
+    assert bad.status_code == 422

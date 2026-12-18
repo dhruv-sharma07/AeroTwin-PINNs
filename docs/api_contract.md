@@ -127,3 +127,24 @@ Interactive Swagger UI: `http://127.0.0.1:8000/docs`
 ## 7. Live WebSocket Telemetry Stream
 * **`WS ws://127.0.0.1:8000/ws/simulate?start_t=0&end_t=60&step=2&delay=0.2`**
 * **Streams JSON packets** from `start_t` to `end_t` with `t`, `status`, `max_temp`, `avg_temp`, `hotspot`, and `message`.
+
+---
+
+## 8. 6-Region Turbine Temperatures (for 3D Heatmap)
+* **`GET /api/v1/regions?t=12.5&unit=C`** (`unit` supports `C` or `K`)
+* **Response (`200 OK`):**
+```json
+{
+  "simulation_time": 12.5,
+  "temperature_unit": "C",
+  "mode": "mock-baseline",
+  "regions": {
+    "main_casing": 417.63,
+    "front_ring": 343.62,
+    "rear_ring": 343.62,
+    "rotor_hub": 367.27,
+    "rotor_blades": 333.76,
+    "central_shaft": 444.44
+  }
+}
+```
