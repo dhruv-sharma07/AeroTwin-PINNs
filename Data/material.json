@@ -1,0 +1,52 @@
+
+{
+  "material_name": "Inconel 718",
+  "material_type": "Nickel-based superalloy",
+
+  "thermal_properties": {
+    "density": {
+      "value": 8220,
+      "unit": "kg/m3"
+    },
+    "specific_heat": {
+      "value": 420,
+      "unit": "J/(kg-K)"
+    },
+    "melting_point": {
+      "value": 1533,
+      "unit": "K"
+    },
+    "thermal_conductivity": {
+      "unit": "W/(m-K)",
+      "temperature_unit": "C",
+      "validated_interpolation_range": [20, 650],
+      "table": [
+        [20, 11.4],
+        [100, 12.5],
+        [200, 14.0],
+        [300, 15.6],
+        [400, 17.3],
+        [500, 19.0],
+        [600, 20.8],
+        [650, 21.3]
+      ],
+      "additional_reference_values": [
+        {
+          "temperature": 700,
+          "conductivity_range": [22.5, 24.1]
+        },
+        {
+          "temperature": 800,
+          "conductivity": 24.5,
+          "note": "Marked as over-temperature in supplied table"
+        }
+      ]
+    }
+  },
+
+  "model_assumptions": {
+    "properties_are_constant": false,
+    "heat_generation": 0,
+    "heat_generation_unit": "W/m3"
+  }
+}
