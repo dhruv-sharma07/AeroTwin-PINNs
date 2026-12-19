@@ -130,3 +130,18 @@ def test_regions_supports_kelvin_and_rejects_bad_unit() -> None:
 
     bad = client.get("/api/v1/regions?t=5.0&unit=F")
     assert bad.status_code == 422
+
+
+def test_benchmarks_returns_material_and_timing() -> None:
+    response = client.get("/api/v1/benchmarks?num_points=50")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["sample_points"] == 50
+    assert body["inference_ms"] >= 0.0
+    assert body["is_placeholder"] is True
+    assert body["material"]["name"] == "Inconel 718"
+
+
+def test_benchmarks_rejects_invalid_num_points() -> None:
+    response = client.get("/api/v1/benchmarks?num_points=2")
+    assert response.status_code == 422

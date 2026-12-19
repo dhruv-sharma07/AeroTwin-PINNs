@@ -1,7 +1,10 @@
 """Thermal prediction helpers (mock placeholder until Week 2 PINN integration)."""
 
 from functools import lru_cache
+import json
 import math
+from pathlib import Path
+import time
 
 MAX_SIMULATION_TIME = 60.0
 
@@ -147,4 +150,47 @@ def get_regional_temperatures(t: float, unit: str = "C") -> dict:
         "temperature_unit": unit,
         "mode": "mock-baseline",
         "regions": regions,
+    }
+
+
+def load_material_summary() -> dict:
+    material_file = Path(__file__).resolve().parents[3] / "Data" / "material.json"
+    if material_file.exists():
+        with material_file.open("r", encoding="utf-8") as f:
+            raw = json.load(f)
+        props = raw["thermal_properties"]
+        return {
+            "name": raw["material_name"],
+            "type": raw["material_type"],
+            "density_kg_m3": props["density"]["value"],
+            "specific_heat_j_kg_k": props["specific_heat"]["value"],
+            "conductivity_range_c": props["thermal_conductivity"]["validated_interpolation_range"],
+            "source": "Data/material.json",
+        }
+    return {
+        "name": "Inconel 718",
+        "type": "Nickel-based superalloy",
+        "density_kg_m3": 8220,
+        "specific_heat_j_kg_k": 420,
+        "conductivity_range_c": [20, 650],
+        "source": "default-spec",
+    }
+
+
+def get_model_benchmarks(num_points: int = 100) -> dict:
+    start = time.perf_counter()
+    simulate_turbine_snapshot(t=10.0, num_points=num_points)
+    elapsed_ms = round((time.perf_counter() - start) * 1000, 3)
+
+    return {
+        "model_architecture": "AeroTwinPINN (4 -> 64x4 Tanh -> 1)",
+        "mode": "mock-baseline",
+        "validation_status": "pending_full_metrics",
+        "is_placeholder": True,
+        "sample_points": num_points,
+        "inference_ms": elapsed_ms,
+        "accuracy_r2": None,
+        "mse": None,
+        "material": load_material_summary(),
+        "note": "Measured backend inference latency for sample points; full PINN vs CFD metrics will be added after validation.",
     }

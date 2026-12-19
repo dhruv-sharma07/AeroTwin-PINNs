@@ -5,6 +5,7 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Query
 
 from backend.app.schemas.prediction import (
+    BenchmarkResponse,
     ModelInfoResponse,
     PredictionRequest,
     PredictionResponse,
@@ -16,6 +17,7 @@ from backend.app.schemas.prediction import (
 from backend.app.services.thermal_service import (
     MAX_SIMULATION_TIME,
     evaluate_thermal_alerts,
+    get_model_benchmarks,
     get_regional_temperatures,
     predict_point_temperature,
     simulate_timeline,
@@ -117,3 +119,11 @@ def get_turbine_regions(
     """Return temperatures for the 6 turbine regions shown in the 3D UI."""
     data = get_regional_temperatures(t=t, unit=unit)
     return RegionsResponse(**data)
+
+
+@router.get("/benchmarks", response_model=BenchmarkResponse)
+def get_benchmarks(
+    num_points: int = Query(100, ge=10, le=1000, description="Number of blade points to time"),
+) -> BenchmarkResponse:
+    """Return live backend inference timing, material metadata, and validation status."""
+    return BenchmarkResponse(**get_model_benchmarks(num_points=num_points))
