@@ -100,3 +100,25 @@ class RegionsResponse(BaseModel):
     temperature_unit: str
     mode: str = "mock-baseline"
     regions: TurbineRegions
+
+
+class MaterialSummary(BaseModel):
+    name: str
+    type: str
+    density_kg_m3: float
+    specific_heat_j_kg_k: float
+    conductivity_range_c: list[float]
+    source: str
+
+
+class BenchmarkResponse(BaseModel):
+    model_architecture: str
+    mode: str
+    validation_status: str
+    is_placeholder: bool
+    sample_points: int
+    inference_ms: float
+    accuracy_r2: float | None = None
+    mse: float | None = None
+    material: MaterialSummary
+    note: str

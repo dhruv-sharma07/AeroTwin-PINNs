@@ -148,3 +148,30 @@ Interactive Swagger UI: `http://127.0.0.1:8000/docs`
   }
 }
 ```
+
+---
+
+## 9. Inference Timing & Material Benchmarks
+* **`GET /api/v1/benchmarks?num_points=100`** (`num_points` between `10` and `1000`)
+* **Response (`200 OK`):**
+```json
+{
+  "model_architecture": "AeroTwinPINN (4 -> 64x4 Tanh -> 1)",
+  "mode": "mock-baseline",
+  "validation_status": "pending_full_metrics",
+  "is_placeholder": true,
+  "sample_points": 100,
+  "inference_ms": 0.24,
+  "accuracy_r2": null,
+  "mse": null,
+  "material": {
+    "name": "Inconel 718",
+    "type": "Nickel-based superalloy",
+    "density_kg_m3": 8220,
+    "specific_heat_j_kg_k": 420,
+    "conductivity_range_c": [20, 650],
+    "source": "Data/material.json"
+  },
+  "note": "Measured backend inference latency for sample points; full PINN vs CFD metrics will be added after validation."
+}
+```
