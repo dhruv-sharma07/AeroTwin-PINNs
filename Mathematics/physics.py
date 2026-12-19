@@ -53,6 +53,8 @@ def calculate_thermal_conductivity(temperature, table, valid_range):
 
             return conductivity
 
+    raise ValueError("Temperature does not match any conductivity interval")
+
 
 # 3. CALCULATE CONDUCTIVITY SLOPE
 def calculate_conductivity_slope(temperature, table, valid_range):
@@ -73,7 +75,7 @@ def calculate_conductivity_slope(temperature, table, valid_range):
 
             return slope
 
-
+    raise ValueError("Temperature does not match any conductivity interval")
 # 4. CALCULATE THERMAL DIFFUSIVITY
 def calculate_thermal_diffusivity(density, specific_heat, conductivity):
 

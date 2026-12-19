@@ -1,185 +1,135 @@
 
+import json
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
 import torch
 import torch.nn as nn
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
+PROJECT_DIR = Path(__file__).resolve().parent.parent
+DATA_FILE = PROJECT_DIR / "Data" / "sensor_data.csv"
+MODEL_FILE = PROJECT_DIR / "Model" / "aerotwin_trained.pth"
+SCALER_FILE = PROJECT_DIR / "Model" / "normalization.json"
+
+torch.manual_seed(42)
+np.random.seed(42)
 
 
-class AeroTwinPINN(nn.Module):
-
+class AeroTwinModel(nn.Module):
     def __init__(self):
         super().__init__()
 
         self.network = nn.Sequential(
             nn.Linear(4, 64),
             nn.Tanh(),
-
             nn.Linear(64, 64),
             nn.Tanh(),
-
             nn.Linear(64, 64),
             nn.Tanh(),
-
             nn.Linear(64, 64),
             nn.Tanh(),
-
             nn.Linear(64, 1)
         )
 
-    def forward(self, inputs):
-        return self.network(inputs)
+    def forward(self, x):
+        return self.network(x)
+
+
+def main():
+    print("========== AEROTWIN MODEL TRAINING ==========")
+
+    data = pd.read_csv(DATA_FILE)
+
+    X = data[["x", "y", "z", "t"]].to_numpy(dtype=np.float32)
+    y = data[["temperature"]].to_numpy(dtype=np.float32)
+
+    X_train, X_test, y_train, y_test = train_test_split(
+        X, y, test_size=0.2, random_state=42
+    )
+
+    # Calculate normalization values using training data only.
+    x_mean = X_train.mean(axis=0)
+    x_std = X_train.std(axis=0)
+    y_mean = float(y_train.mean())
+    y_std = float(y_train.std())
+
+    x_std[x_std == 0] = 1.0
+    if y_std == 0:
+        y_std = 1.0
+
+    X_train_scaled = (X_train - x_mean) / x_std
+    X_test_scaled = (X_test - x_mean) / x_std
+
+    y_train_scaled = (y_train - y_mean) / y_std
+
+    X_train_tensor = torch.tensor(X_train_scaled)
+    y_train_tensor = torch.tensor(y_train_scaled)
+
+    X_test_tensor = torch.tensor(X_test_scaled)
+
+    model = AeroTwinModel()
+    optimizer = torch.optim.Adam(model.parameters(), lr=0.001)
+    loss_function = nn.MSELoss()
+
+    epochs = 500
+
+    for epoch in range(epochs):
+        model.train()
+
+        predictions = model(X_train_tensor)
+        loss = loss_function(predictions, y_train_tensor)
+
+        optimizer.zero_grad()
+        loss.backward()
+        optimizer.step()
+
+        if (epoch + 1) % 100 == 0:
+            print(
+                f"Epoch [{epoch + 1}/{epochs}], "
+                f"Training Loss: {loss.item():.6f}"
+            )
+
+    # Evaluate on unseen test readings.
+    model.eval()
+
+    with torch.no_grad():
+        test_predictions_scaled = model(X_test_tensor).numpy()
+
+    test_predictions = test_predictions_scaled * y_std + y_mean
+
+    MODEL_FILE.parent.mkdir(parents=True, exist_ok=True)
+
+    torch.save(model.state_dict(), MODEL_FILE)
+
+    normalization = {
+        "input_mean": x_mean.tolist(),
+        "input_std": x_std.tolist(),
+        "temperature_mean": y_mean,
+        "temperature_std": y_std
+    }
+
+    with open(SCALER_FILE, "w") as file:
+        json.dump(normalization, file, indent=4)
+
+
+
+    mae = mean_absolute_error(y_test, test_predictions)
+    rmse = np.sqrt(mean_squared_error(y_test, test_predictions))
+    r2 = r2_score(y_test, test_predictions)
+
+    print("\n========== MODEL EVALUATION ==========")
+    print(f"MAE:  {mae:.4f} C")
+    print(f"RMSE: {rmse:.4f} C")
+    print(f"R2 Score: {r2:.4f}")
+
+    print("\n========== TRAINING COMPLETED ==========")
+    print("Training samples:", len(X_train))
+    print("Testing samples:", len(X_test))
+    print("Model saved:", MODEL_FILE)
+    print("Normalization saved:", SCALER_FILE)
 
 
 if __name__ == "__main__":
-
-    # Create model and optimizer
-    model = AeroTwinPINN()
-    optimizer = torch.optim.Adam(
-        model.parameters(),
-        lr=0.001
-    )
-
-    # Temporary training data
-    sample_inputs = torch.rand(5, 4)
-
-    target_temperatures = torch.tensor([
-        [500.0],
-        [520.0],
-        [530.0],
-        [510.0],
-        [540.0]
-    ])
-
-    # Normalize target temperatures
-    target_temperatures = (target_temperatures - 500.0) / 50.0
-
-    # Provisional material properties
-    density = 8220.0
-    specific_heat = 420.0
-    conductivity = 16.161
-    conductivity_slope = 0.017
-    heat_generation = 0.0
-
-    physics_weight = 0.0001
-    data_weight = 1.0
-
-    # Training loop
-    epochs = 100
-
-    for epoch in range(epochs):
-
-        optimizer.zero_grad()
-
-        # Enable derivatives for PINN
-        inputs = sample_inputs.clone().detach().requires_grad_(True)
-
-        # Predict normalized temperature
-        predictions = model(inputs)
-
-        # First derivatives
-        gradients = torch.autograd.grad(
-            outputs=predictions,
-            inputs=inputs,
-            grad_outputs=torch.ones_like(predictions),
-            create_graph=True
-        )[0]
-
-        dT_dx = gradients[:, 0]
-        dT_dy = gradients[:, 1]
-        dT_dz = gradients[:, 2]
-        dT_dt = gradients[:, 3]
-
-        # Second derivatives
-        d2T_dx2 = torch.autograd.grad(
-            dT_dx.sum(), inputs, create_graph=True
-        )[0][:, 0]
-
-        d2T_dy2 = torch.autograd.grad(
-            dT_dy.sum(), inputs, create_graph=True
-        )[0][:, 1]
-
-        d2T_dz2 = torch.autograd.grad(
-            dT_dz.sum(), inputs, create_graph=True
-        )[0][:, 2]
-
-        # Laplacian
-        laplacian = d2T_dx2 + d2T_dy2 + d2T_dz2
-
-        # Gradient squared
-        gradient_squared = (
-            dT_dx**2 + dT_dy**2 + dT_dz**2
-        )
-
-        # Physics residual
-        physics_residual = (
-            density * specific_heat * dT_dt
-            - conductivity * laplacian
-            - conductivity_slope * gradient_squared
-            - heat_generation
-        )
-
-        # Physics loss
-        physics_loss = torch.mean(physics_residual ** 2)
-
-        # Data loss
-        data_loss = torch.mean(
-            (predictions - target_temperatures) ** 2
-        )
-
-        # Total loss
-        total_loss = (
-            physics_weight * physics_loss
-            + data_weight * data_loss
-        )
-
-        # Backpropagation and weight update
-        total_loss.backward()
-        optimizer.step()
-
-        # Print progress
-        if (epoch + 1) % 10 == 0:
-            print(
-                f"Epoch [{epoch + 1}/{epochs}] "
-                f"Total Loss: {total_loss.item():.6f} "
-                f"Physics Loss: {physics_loss.item():.6f} "
-                f"Data Loss: {data_loss.item():.6f}"
-            )
-
-    print("\n========== TRAINING COMPLETED ==========")
-
-    # Final predictions
-    with torch.no_grad():
-        final_predictions = model(sample_inputs)
-
-    final_temperatures = final_predictions * 50.0 + 500.0
-
-    print("Final predicted temperatures:")
-    print(final_temperatures)
-
-    total_parameters = sum(
-        p.numel() for p in model.parameters()
-        if p.requires_grad
-    )
-
-    print("Trainable parameters:", total_parameters)
-    # Save trained model
-    torch.save(
-        model.state_dict(),
-        "Model/aerotwin_trained.pth"
-    )
-
-    print("Trained model saved successfully!")
-
-
-    # Test loading the saved model
-
-    loaded_model = AeroTwinPINN()
-
-    loaded_model.load_state_dict(
-        torch.load(
-            "Model/aerotwin_trained.pth",
-             weights_only=True
-        )
-  ) 
-
-    loaded_model.eval()
-
-    print("\nSaved model loaded successfully!")
+    main()
