@@ -12,27 +12,37 @@ function getPartTemperature(baseTemperature, offset = 0) {
   )
 }
 
-function Turbine({ isPlaying, speed, resetSignal, temperature }) {
+function Turbine({
+  isPlaying,
+  speed,
+  resetSignal,
+  temperature,
+  regions = null,
+  minTemp = 20,
+  maxTemp = 100,
+}) {
   const rotorRef = useRef()
 
-  // Different regions of the turbine have different demo temperatures.
-  const casingColor = getTemperatureColor(temperature)
+  const casingTemp = regions ? regions.main_casing : temperature
+  const frontRingTemp = regions
+    ? regions.front_ring
+    : getPartTemperature(temperature, -12)
+  const rearRingTemp = regions
+    ? regions.rear_ring
+    : getPartTemperature(temperature, 10)
+  const shaftTemp = regions
+    ? regions.central_shaft
+    : getPartTemperature(temperature, -8)
+  const hubTemp = regions
+    ? regions.rotor_hub
+    : getPartTemperature(temperature, 5)
+  const bladesBaseTemp = regions ? regions.rotor_blades : temperature
 
-  const frontRingColor = getTemperatureColor(
-    getPartTemperature(temperature, -12)
-  )
-
-  const rearRingColor = getTemperatureColor(
-    getPartTemperature(temperature, 10)
-  )
-
-  const shaftColor = getTemperatureColor(
-    getPartTemperature(temperature, -8)
-  )
-
-  const hubColor = getTemperatureColor(
-    getPartTemperature(temperature, 5)
-  )
+  const casingColor = getTemperatureColor(casingTemp, minTemp, maxTemp)
+  const frontRingColor = getTemperatureColor(frontRingTemp, minTemp, maxTemp)
+  const rearRingColor = getTemperatureColor(rearRingTemp, minTemp, maxTemp)
+  const shaftColor = getTemperatureColor(shaftTemp, minTemp, maxTemp)
+  const hubColor = getTemperatureColor(hubTemp, minTemp, maxTemp)
 
   useFrame((_, delta) => {
     if (isPlaying && rotorRef.current) {
@@ -139,22 +149,29 @@ function Turbine({ isPlaying, speed, resetSignal, temperature }) {
           const angle = (index / 12) * Math.PI * 2
 
           // Create a smooth variation between neighboring blade temperatures.
-          const bladeTemperatureOffset = Math.sin(angle) * 20
+          const bladeTemperatureOffset = Math.sin(angle) * (regions ? 12 : 20)
 
-          const bladeTemperature = getPartTemperature(
-            temperature,
-            bladeTemperatureOffset
-          )
+          const bladeTemperature = regions
+            ? Math.max(
+                minTemp,
+                Math.min(maxTemp, bladesBaseTemp + bladeTemperatureOffset)
+              )
+            : getPartTemperature(temperature, bladeTemperatureOffset)
 
-          const bladeColor = getTemperatureColor(bladeTemperature)
-
-          const bladeTipTemperature = getPartTemperature(
+          const bladeColor = getTemperatureColor(
             bladeTemperature,
-            8
+            minTemp,
+            maxTemp
           )
+
+          const bladeTipTemperature = regions
+            ? Math.min(maxTemp, bladeTemperature + 8)
+            : getPartTemperature(bladeTemperature, 8)
 
           const bladeTipColor = getTemperatureColor(
-            bladeTipTemperature
+            bladeTipTemperature,
+            minTemp,
+            maxTemp
           )
 
           return (
@@ -228,6 +245,9 @@ function TurbineScene({
   speed,
   resetSignal,
   temperature = 60,
+  regions = null,
+  minTemp = 20,
+  maxTemp = 100,
 }) {
   return (
     <Canvas
@@ -247,6 +267,9 @@ function TurbineScene({
         speed={speed}
         resetSignal={resetSignal}
         temperature={temperature}
+        regions={regions}
+        minTemp={minTemp}
+        maxTemp={maxTemp}
       />
 
       <Environment preset="city" />
