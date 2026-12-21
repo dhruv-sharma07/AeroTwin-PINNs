@@ -1,0 +1,2 @@
+epochs,collocation_points,sensor_training_samples,sensor_testing_samples,MAE_C,RMSE_C,R2,physics_loss_weight,sensor_loss_weight
+3000,10000,80,20,2.1618759632110596,2.4884231090545654,0.9821892380714417,1000,1
