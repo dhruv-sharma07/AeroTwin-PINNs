@@ -175,3 +175,32 @@ Interactive Swagger UI: `http://127.0.0.1:8000/docs`
   "note": "Measured backend inference latency for sample points; full PINN vs CFD metrics will be added after validation."
 }
 ```
+
+---
+
+## 10. Inverse Thermal Conductivity Estimation
+* **`POST /api/v1/inverse`** (requires at least `3` sensor readings)
+* **Request Body:**
+```json
+{
+  "samples": [
+    { "x": 0.1, "y": 0.2, "z": 0.3, "t": 1.0, "temperature_c": 290.0 },
+    { "x": 0.4, "y": 0.5, "z": 0.6, "t": 2.0, "temperature_c": 300.0 },
+    { "x": 0.7, "y": 0.3, "z": 0.2, "t": 3.0, "temperature_c": 310.0 }
+  ]
+}
+```
+* **Response (`200 OK`):**
+```json
+{
+  "material": "Inconel 718",
+  "sample_count": 3,
+  "avg_temperature_c": 300.0,
+  "estimated_conductivity_w_mk": 15.6,
+  "within_validated_range": true,
+  "validated_range_c": [20, 650],
+  "mode": "table-interpolation-baseline",
+  "is_placeholder": true,
+  "note": "Baseline table interpolation across sensor temperatures; Week 3 will connect inverse PINN parameter discovery."
+}
+```
