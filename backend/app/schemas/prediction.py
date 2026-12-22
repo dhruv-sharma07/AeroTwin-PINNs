@@ -122,3 +122,27 @@ class BenchmarkResponse(BaseModel):
     mse: float | None = None
     material: MaterialSummary
     note: str
+
+
+class SensorReading(BaseModel):
+    x: float
+    y: float
+    z: float
+    t: float = Field(..., ge=0.0, le=MAX_SIMULATION_TIME)
+    temperature_c: float = Field(..., ge=-50.0, le=1500.0)
+
+
+class InverseRequest(BaseModel):
+    samples: list[SensorReading] = Field(..., min_length=3, max_length=500)
+
+
+class InverseResponse(BaseModel):
+    material: str
+    sample_count: int
+    avg_temperature_c: float
+    estimated_conductivity_w_mk: float
+    within_validated_range: bool
+    validated_range_c: list[float]
+    mode: str
+    is_placeholder: bool
+    note: str

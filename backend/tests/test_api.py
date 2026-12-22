@@ -145,3 +145,30 @@ def test_benchmarks_returns_material_and_timing() -> None:
 def test_benchmarks_rejects_invalid_num_points() -> None:
     response = client.get("/api/v1/benchmarks?num_points=2")
     assert response.status_code == 422
+
+
+def test_inverse_estimates_inconel_conductivity() -> None:
+    payload = {
+        "samples": [
+            {"x": 0.1, "y": 0.2, "z": 0.3, "t": 1.0, "temperature_c": 290.0},
+            {"x": 0.4, "y": 0.5, "z": 0.6, "t": 2.0, "temperature_c": 300.0},
+            {"x": 0.7, "y": 0.3, "z": 0.2, "t": 3.0, "temperature_c": 310.0},
+        ]
+    }
+    response = client.post("/api/v1/inverse", json=payload)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["material"] == "Inconel 718"
+    assert body["avg_temperature_c"] == 300.0
+    assert body["estimated_conductivity_w_mk"] == 15.6
+    assert body["within_validated_range"] is True
+
+
+def test_inverse_rejects_too_few_samples() -> None:
+    payload = {
+        "samples": [
+            {"x": 0.1, "y": 0.2, "z": 0.3, "t": 1.0, "temperature_c": 300.0},
+        ]
+    }
+    response = client.post("/api/v1/inverse", json=payload)
+    assert response.status_code == 422

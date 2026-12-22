@@ -6,6 +6,8 @@ from fastapi import APIRouter, HTTPException, Query
 
 from backend.app.schemas.prediction import (
     BenchmarkResponse,
+    InverseRequest,
+    InverseResponse,
     ModelInfoResponse,
     PredictionRequest,
     PredictionResponse,
@@ -16,6 +18,7 @@ from backend.app.schemas.prediction import (
 )
 from backend.app.services.thermal_service import (
     MAX_SIMULATION_TIME,
+    estimate_thermal_conductivity,
     evaluate_thermal_alerts,
     get_model_benchmarks,
     get_regional_temperatures,
@@ -127,3 +130,10 @@ def get_benchmarks(
 ) -> BenchmarkResponse:
     """Return live backend inference timing, material metadata, and validation status."""
     return BenchmarkResponse(**get_model_benchmarks(num_points=num_points))
+
+
+@router.post("/inverse", response_model=InverseResponse)
+def estimate_conductivity(payload: InverseRequest) -> InverseResponse:
+    """Estimate material thermal conductivity (k) from sensor temperature readings."""
+    sample_dicts = [s.model_dump() for s in payload.samples]
+    return InverseResponse(**estimate_thermal_conductivity(sample_dicts))

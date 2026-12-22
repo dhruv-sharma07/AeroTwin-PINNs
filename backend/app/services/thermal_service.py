@@ -153,11 +153,29 @@ def get_regional_temperatures(t: float, unit: str = "C") -> dict:
     }
 
 
-def load_material_summary() -> dict:
+DEFAULT_CONDUCTIVITY_TABLE: list[list[float]] = [
+    [20, 11.4],
+    [100, 12.5],
+    [200, 14.0],
+    [300, 15.6],
+    [400, 17.3],
+    [500, 19.0],
+    [600, 20.8],
+    [650, 21.3],
+]
+
+
+def _read_material_json() -> dict | None:
     material_file = Path(__file__).resolve().parents[3] / "Data" / "material.json"
-    if material_file.exists():
-        with material_file.open("r", encoding="utf-8") as f:
-            raw = json.load(f)
+    if not material_file.exists():
+        return None
+    with material_file.open("r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def load_material_summary() -> dict:
+    raw = _read_material_json()
+    if raw:
         props = raw["thermal_properties"]
         return {
             "name": raw["material_name"],
@@ -174,6 +192,48 @@ def load_material_summary() -> dict:
         "specific_heat_j_kg_k": 420,
         "conductivity_range_c": [20, 650],
         "source": "default-spec",
+    }
+
+
+def _interpolate_conductivity(temp_c: float, table: list[list[float]]) -> float:
+    if temp_c <= table[0][0]:
+        return float(table[0][1])
+    if temp_c >= table[-1][0]:
+        return float(table[-1][1])
+    for i in range(len(table) - 1):
+        t1, k1 = table[i]
+        t2, k2 = table[i + 1]
+        if t1 <= temp_c <= t2:
+            return round(k1 + ((temp_c - t1) / (t2 - t1)) * (k2 - k1), 3)
+    return float(table[-1][1])
+
+
+def estimate_thermal_conductivity(samples: list[dict]) -> dict:
+    raw = _read_material_json()
+    if raw:
+        cond_data = raw["thermal_properties"]["thermal_conductivity"]
+        table = cond_data["table"]
+        valid_range = cond_data["validated_interpolation_range"]
+        material_name = raw["material_name"]
+    else:
+        table = DEFAULT_CONDUCTIVITY_TABLE
+        valid_range = [20, 650]
+        material_name = "Inconel 718"
+
+    avg_temp_c = round(sum(s["temperature_c"] for s in samples) / len(samples), 2)
+    within_range = valid_range[0] <= avg_temp_c <= valid_range[1]
+    estimated_k = _interpolate_conductivity(avg_temp_c, table)
+
+    return {
+        "material": material_name,
+        "sample_count": len(samples),
+        "avg_temperature_c": avg_temp_c,
+        "estimated_conductivity_w_mk": estimated_k,
+        "within_validated_range": within_range,
+        "validated_range_c": valid_range,
+        "mode": "table-interpolation-baseline",
+        "is_placeholder": True,
+        "note": "Baseline table interpolation across sensor temperatures; Week 3 will connect inverse PINN parameter discovery.",
     }
 
 
