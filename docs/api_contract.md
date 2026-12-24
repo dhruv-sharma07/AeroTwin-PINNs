@@ -204,3 +204,23 @@ Interactive Swagger UI: `http://127.0.0.1:8000/docs`
   "note": "Baseline table interpolation across sensor temperatures; Week 3 will connect inverse PINN parameter discovery."
 }
 ```
+
+---
+
+## 11. Sensor Dataset Observations
+* **`GET /api/v1/sensors?limit=20`** (`limit` range: `3` to `100`)
+* **Response (`200 OK`):**
+```json
+{
+  "source": "Data/sensor_data.csv",
+  "total_available": 100,
+  "returned_count": 20,
+  "min_temp_c": 496.446,
+  "max_temp_c": 577.975,
+  "avg_temp_c": 545.46,
+  "estimated_conductivity_w_mk": 19.818,
+  "samples": [
+    { "x": 0.3745, "y": 0.0314, "z": 0.642, "t": 0.5168, "temperature_c": 535.223 }
+  ]
+}
+```

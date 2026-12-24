@@ -12,6 +12,7 @@ from backend.app.schemas.prediction import (
     PredictionRequest,
     PredictionResponse,
     RegionsResponse,
+    SensorDatasetResponse,
     SimulationResponse,
     ThermalAlertResponse,
     TimelineResponse,
@@ -22,6 +23,7 @@ from backend.app.services.thermal_service import (
     evaluate_thermal_alerts,
     get_model_benchmarks,
     get_regional_temperatures,
+    get_sensor_dataset,
     predict_point_temperature,
     simulate_timeline,
     simulate_turbine_snapshot,
@@ -137,3 +139,16 @@ def estimate_conductivity(payload: InverseRequest) -> InverseResponse:
     """Estimate material thermal conductivity (k) from sensor temperature readings."""
     sample_dicts = [s.model_dump() for s in payload.samples]
     return InverseResponse(**estimate_thermal_conductivity(sample_dicts))
+
+
+@router.get("/sensors", response_model=SensorDatasetResponse)
+def get_sensors(
+    limit: int = Query(
+        20,
+        ge=3,
+        le=100,
+        description="Number of sensor observations to return (3 to 100)",
+    ),
+) -> SensorDatasetResponse:
+    """Return observed turbine sensor points from Data/sensor_data.csv for inverse analysis."""
+    return SensorDatasetResponse(**get_sensor_dataset(limit=limit))
