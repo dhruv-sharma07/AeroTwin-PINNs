@@ -1,5 +1,6 @@
 """Thermal prediction helpers (mock placeholder until Week 2 PINN integration)."""
 
+import csv
 from functools import lru_cache
 import json
 import math
@@ -165,8 +166,12 @@ DEFAULT_CONDUCTIVITY_TABLE: list[list[float]] = [
 ]
 
 
+def _data_dir() -> Path:
+    return Path(__file__).resolve().parents[3] / "Data"
+
+
 def _read_material_json() -> dict | None:
-    material_file = Path(__file__).resolve().parents[3] / "Data" / "material.json"
+    material_file = _data_dir() / "material.json"
     if not material_file.exists():
         return None
     with material_file.open("r", encoding="utf-8") as f:
@@ -253,4 +258,52 @@ def get_model_benchmarks(num_points: int = 100) -> dict:
         "mse": None,
         "material": load_material_summary(),
         "note": "Measured backend inference latency for sample points; full PINN vs CFD metrics will be added after validation.",
+    }
+
+
+DEFAULT_SENSOR_SAMPLES: list[dict] = [
+    {"x": 0.3745, "y": 0.0314, "z": 0.642, "t": 0.5168, "temperature_c": 535.223},
+    {"x": 0.9507, "y": 0.6364, "z": 0.0841, "t": 5.3135, "temperature_c": 522.331},
+    {"x": 0.732, "y": 0.3144, "z": 0.1616, "t": 5.4064, "temperature_c": 531.356},
+]
+
+
+def _read_sensor_rows() -> tuple[str, list[dict]]:
+    """Load turbine sensor observations from Data/sensor_data.csv with fallback samples."""
+    sensor_file = _data_dir() / "sensor_data.csv"
+    if not sensor_file.exists():
+        return "default-fallback", list(DEFAULT_SENSOR_SAMPLES)
+
+    rows: list[dict] = []
+    with sensor_file.open("r", encoding="utf-8", newline="") as f:
+        for row in csv.DictReader(f):
+            rows.append(
+                {
+                    "x": round(float(row["x"]), 4),
+                    "y": round(float(row["y"]), 4),
+                    "z": round(float(row["z"]), 4),
+                    "t": round(float(row["t"]), 4),
+                    "temperature_c": round(float(row["temperature"]), 3),
+                }
+            )
+    if not rows:
+        return "default-fallback", list(DEFAULT_SENSOR_SAMPLES)
+    return "Data/sensor_data.csv", rows
+
+
+def get_sensor_dataset(limit: int = 20) -> dict:
+    """Return observed sensor coordinates and estimated Inconel 718 thermal conductivity."""
+    source, rows = _read_sensor_rows()
+    selected = rows[:limit]
+    temps = [r["temperature_c"] for r in selected]
+    conductivity = estimate_thermal_conductivity(selected)
+    return {
+        "source": source,
+        "total_available": len(rows),
+        "returned_count": len(selected),
+        "min_temp_c": round(min(temps), 3),
+        "max_temp_c": round(max(temps), 3),
+        "avg_temp_c": conductivity["avg_temperature_c"],
+        "estimated_conductivity_w_mk": conductivity["estimated_conductivity_w_mk"],
+        "samples": selected,
     }

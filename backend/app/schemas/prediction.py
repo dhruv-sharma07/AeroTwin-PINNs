@@ -146,3 +146,14 @@ class InverseResponse(BaseModel):
     mode: str
     is_placeholder: bool
     note: str
+
+
+class SensorDatasetResponse(BaseModel):
+    source: str
+    total_available: int
+    returned_count: int
+    min_temp_c: float
+    max_temp_c: float
+    avg_temp_c: float
+    estimated_conductivity_w_mk: float
+    samples: list[SensorReading]

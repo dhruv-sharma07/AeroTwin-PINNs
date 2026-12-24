@@ -172,3 +172,26 @@ def test_inverse_rejects_too_few_samples() -> None:
     }
     response = client.post("/api/v1/inverse", json=payload)
     assert response.status_code == 422
+
+
+def test_sensors_returns_dataset_and_conductivity() -> None:
+    response = client.get("/api/v1/sensors?limit=10")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["source"] == "Data/sensor_data.csv"
+    assert body["total_available"] == 100
+    assert body["returned_count"] == 10
+    assert len(body["samples"]) == 10
+    assert body["min_temp_c"] <= body["avg_temp_c"] <= body["max_temp_c"]
+
+    inverse_res = client.post("/api/v1/inverse", json={"samples": body["samples"]})
+    assert inverse_res.status_code == 200
+    assert (
+        inverse_res.json()["estimated_conductivity_w_mk"]
+        == body["estimated_conductivity_w_mk"]
+    )
+
+
+def test_sensors_rejects_invalid_limit() -> None:
+    response = client.get("/api/v1/sensors?limit=1")
+    assert response.status_code == 422
