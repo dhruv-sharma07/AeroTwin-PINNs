@@ -2,11 +2,14 @@ import { useEffect, useState } from 'react'
 import './App.css'
 import TurbineScene from './components/TurbineScene'
 import SimulationControls from './components/SimulationControls'
+import InverseSensorPanel from './components/InverseSensorPanel'
 import {
+  estimateConductivity,
   fetchAlerts,
   fetchBenchmarks,
   fetchModelInfo,
   fetchRegions,
+  fetchSensors,
 } from './services/api'
 import {
   getTemperatureColor,
@@ -35,6 +38,11 @@ function App() {
   const [benchmarks, setBenchmarks] = useState(null)
   const [liveRegions, setLiveRegions] = useState(null)
   const [alertInfo, setAlertInfo] = useState(null)
+  const [sampleLimit, setSampleLimit] = useState(20)
+  const [sensorsData, setSensorsData] = useState(null)
+  const [inverseResult, setInverseResult] = useState(null)
+  const [loadingInverse, setLoadingInverse] = useState(false)
+  const [inverseError, setInverseError] = useState('')
 
   const isLiveMode = backendConnected && useLiveBackend && liveRegions !== null
   const rangeMin = isLiveMode ? LIVE_MIN_TEMP : MIN_TEMPERATURE
@@ -105,6 +113,42 @@ function App() {
     syncSimulation()
     return () => controller.abort()
   }, [backendConnected, useLiveBackend, queryTime])
+
+  // Load observed sensor readings when backend is online or sample size changes.
+  useEffect(() => {
+    if (!backendConnected) {
+      return
+    }
+    const controller = new AbortController()
+    async function loadSensors() {
+      try {
+        const res = await fetchSensors(sampleLimit, controller.signal)
+        setSensorsData(res)
+        setInverseResult(null)
+        setInverseError('')
+      } catch {
+        // Keep last loaded readings if request aborts or temporarily fails.
+      }
+    }
+    loadSensors()
+    return () => controller.abort()
+  }, [backendConnected, sampleLimit])
+
+  const handleRunInverse = async () => {
+    if (!sensorsData?.samples?.length) {
+      return
+    }
+    setLoadingInverse(true)
+    setInverseError('')
+    try {
+      const res = await estimateConductivity(sensorsData.samples)
+      setInverseResult(res)
+    } catch {
+      setInverseError('Could not run inverse conductivity estimate.')
+    } finally {
+      setLoadingInverse(false)
+    }
+  }
 
   // Automatically advance simulation time.
   useEffect(() => {
@@ -518,7 +562,7 @@ function App() {
 
           </section>
 
-          {/* Simulation Controls */}
+          {/* Simulation Controls & Inverse Sensor Panel */}
           <section className="bottom-grid">
             <div className="info-panel">
               <SimulationControls
@@ -530,6 +574,19 @@ function App() {
                 onReset={handleReset}
                 onTimeChange={handleTimeChange}
                 onSpeedChange={handleSpeedChange}
+              />
+            </div>
+
+            <div className="info-panel">
+              <InverseSensorPanel
+                backendConnected={backendConnected}
+                sensorsData={sensorsData}
+                inverseResult={inverseResult}
+                sampleLimit={sampleLimit}
+                loadingInverse={loadingInverse}
+                errorMessage={inverseError}
+                onSampleLimitChange={setSampleLimit}
+                onRunInverse={handleRunInverse}
               />
             </div>
           </section>
