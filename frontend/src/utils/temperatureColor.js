@@ -30,16 +30,26 @@ function rgbToHex({ r, g, b }) {
   return `#${toHex(r)}${toHex(g)}${toHex(b)}`.toUpperCase()
 }
 
-// Find the color corresponding to a temperature.
-export function getTemperatureColor(temperature) {
+// Find the color corresponding to a temperature within [minTemp, maxTemp].
+export function getTemperatureColor(
+  temperature,
+  minTemp = MIN_TEMPERATURE,
+  maxTemp = MAX_TEMPERATURE
+) {
   if (!Number.isFinite(temperature)) {
     throw new TypeError('Temperature must be a valid number.')
   }
 
-  // Keep values within the supported temperature range.
+  // Normalize arbitrary ranges onto the [MIN_TEMPERATURE, MAX_TEMPERATURE] color stops.
+  const span = maxTemp > minTemp ? maxTemp - minTemp : 1
+  const normalized =
+    MIN_TEMPERATURE +
+    ((temperature - minTemp) / span) * (MAX_TEMPERATURE - MIN_TEMPERATURE)
+
+  // Keep values within the supported color stop range.
   const clampedTemperature = Math.max(
     MIN_TEMPERATURE,
-    Math.min(MAX_TEMPERATURE, temperature)
+    Math.min(MAX_TEMPERATURE, normalized)
   )
 
   // Find the two surrounding color stops.

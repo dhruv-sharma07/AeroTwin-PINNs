@@ -1,8 +1,16 @@
-
 import { useEffect, useState } from 'react'
 import './App.css'
 import TurbineScene from './components/TurbineScene'
 import SimulationControls from './components/SimulationControls'
+import InverseSensorPanel from './components/InverseSensorPanel'
+import {
+  estimateConductivity,
+  fetchAlerts,
+  fetchBenchmarks,
+  fetchModelInfo,
+  fetchRegions,
+  fetchSensors,
+} from './services/api'
 import {
   getTemperatureColor,
   MIN_TEMPERATURE,
@@ -10,9 +18,11 @@ import {
 } from './utils/temperatureColor'
 
 const SIMULATION_DURATION = 60
+const LIVE_MIN_TEMP = 100
+const LIVE_MAX_TEMP = 460
 
 function clampTemperature(value) {
-  return Math.max(20, Math.min(100, value))
+  return Math.max(MIN_TEMPERATURE, Math.min(MAX_TEMPERATURE, value))
 }
 
 function App() {
@@ -22,35 +32,123 @@ function App() {
   const [resetSignal, setResetSignal] = useState(0)
   const [temperature, setTemperature] = useState(60)
 
-  const temperatureColor = getTemperatureColor(temperature)
+  const [backendConnected, setBackendConnected] = useState(false)
+  const [useLiveBackend, setUseLiveBackend] = useState(false)
+  const [modelInfo, setModelInfo] = useState(null)
+  const [benchmarks, setBenchmarks] = useState(null)
+  const [liveRegions, setLiveRegions] = useState(null)
+  const [alertInfo, setAlertInfo] = useState(null)
+  const [sampleLimit, setSampleLimit] = useState(20)
+  const [sensorsData, setSensorsData] = useState(null)
+  const [inverseResult, setInverseResult] = useState(null)
+  const [loadingInverse, setLoadingInverse] = useState(false)
+  const [inverseError, setInverseError] = useState('')
 
-  // Calculate regional demo temperatures.
-  const regionalTemperatures = [
-    {
-      name: 'Main Casing',
-      value: temperature,
-    },
-    {
-      name: 'Front Ring',
-      value: clampTemperature(temperature - 12),
-    },
-    {
-      name: 'Rear Ring',
-      value: clampTemperature(temperature + 10),
-    },
-    {
-      name: 'Rotor Hub',
-      value: clampTemperature(temperature + 5),
-    },
-    {
-      name: 'Rotor Blades',
-      value: clampTemperature(temperature + 20),
-    },
-    {
-      name: 'Central Shaft',
-      value: clampTemperature(temperature - 8),
-    },
-  ]
+  const isLiveMode = backendConnected && useLiveBackend && liveRegions !== null
+  const rangeMin = isLiveMode ? LIVE_MIN_TEMP : MIN_TEMPERATURE
+  const rangeMax = isLiveMode ? LIVE_MAX_TEMP : MAX_TEMPERATURE
+
+  const displayTemp = isLiveMode ? liveRegions.main_casing : temperature
+  const temperatureColor = getTemperatureColor(displayTemp, rangeMin, rangeMax)
+
+  // Build regional readings from live backend output or fallback demo slider.
+  const regionalTemperatures = isLiveMode
+    ? [
+        { name: 'Main Casing', value: liveRegions.main_casing },
+        { name: 'Front Ring', value: liveRegions.front_ring },
+        { name: 'Rear Ring', value: liveRegions.rear_ring },
+        { name: 'Rotor Hub', value: liveRegions.rotor_hub },
+        { name: 'Rotor Blades', value: liveRegions.rotor_blades },
+        { name: 'Central Shaft', value: liveRegions.central_shaft },
+      ]
+    : [
+        { name: 'Main Casing', value: temperature },
+        { name: 'Front Ring', value: clampTemperature(temperature - 12) },
+        { name: 'Rear Ring', value: clampTemperature(temperature + 10) },
+        { name: 'Rotor Hub', value: clampTemperature(temperature + 5) },
+        { name: 'Rotor Blades', value: clampTemperature(temperature + 20) },
+        { name: 'Central Shaft', value: clampTemperature(temperature - 8) },
+      ]
+
+  // Check if FastAPI backend is reachable on startup.
+  useEffect(() => {
+    const controller = new AbortController()
+    async function loadBackendMeta() {
+      try {
+        const [info, bench] = await Promise.all([
+          fetchModelInfo(controller.signal),
+          fetchBenchmarks(100, controller.signal),
+        ])
+        setModelInfo(info)
+        setBenchmarks(bench)
+        setBackendConnected(true)
+        setUseLiveBackend(true)
+      } catch {
+        setBackendConnected(false)
+      }
+    }
+    loadBackendMeta()
+    return () => controller.abort()
+  }, [])
+
+  // Query live regional temperatures and safety alerts when simulationTime updates.
+  const queryTime = Math.round(simulationTime * 2) / 2
+  useEffect(() => {
+    if (!backendConnected || !useLiveBackend) {
+      return
+    }
+    const controller = new AbortController()
+    async function syncSimulation() {
+      try {
+        const [regionRes, alertRes] = await Promise.all([
+          fetchRegions(queryTime, 'C', controller.signal),
+          fetchAlerts(queryTime, 30, controller.signal),
+        ])
+        setLiveRegions(regionRes.regions)
+        setAlertInfo(alertRes)
+      } catch {
+        // Ignore aborted requests during fast playback or fallback silently.
+      }
+    }
+    syncSimulation()
+    return () => controller.abort()
+  }, [backendConnected, useLiveBackend, queryTime])
+
+  // Load observed sensor readings when backend is online or sample size changes.
+  useEffect(() => {
+    if (!backendConnected) {
+      return
+    }
+    const controller = new AbortController()
+    async function loadSensors() {
+      try {
+        const res = await fetchSensors(sampleLimit, controller.signal)
+        setSensorsData(res)
+        setInverseResult(null)
+        setInverseError('')
+      } catch {
+        // Keep last loaded readings if request aborts or temporarily fails.
+      }
+    }
+    loadSensors()
+    return () => controller.abort()
+  }, [backendConnected, sampleLimit])
+
+  const handleRunInverse = async () => {
+    if (!sensorsData?.samples?.length) {
+      return
+    }
+    setLoadingInverse(true)
+    setInverseError('')
+    try {
+      const res = await estimateConductivity(sensorsData.samples)
+      setInverseResult(res)
+    } catch {
+      setInverseError('Could not run inverse conductivity estimate.')
+    } finally {
+      setLoadingInverse(false)
+    }
+  }
 
   // Automatically advance simulation time.
   useEffect(() => {
@@ -97,8 +195,21 @@ function App() {
   }
 
   const handleTemperatureChange = (event) => {
+    setUseLiveBackend(false)
     setTemperature(Number(event.target.value))
   }
+
+  const accuracyCardValue = benchmarks
+    ? benchmarks.accuracy_r2 !== null
+      ? `${(benchmarks.accuracy_r2 * 100).toFixed(1)}%`
+      : `${benchmarks.inference_ms} ms`
+    : '--'
+
+  const accuracyCardNote = benchmarks
+    ? benchmarks.validation_status === 'pending_full_metrics'
+      ? `Live latency (${benchmarks.material.name})`
+      : 'PINN validation R²'
+    : 'Awaiting validation results'
 
   return (
     <div className="app-container">
@@ -158,8 +269,28 @@ function App() {
               </p>
             </div>
 
-            <div className="status">
-              ● System Ready
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              {backendConnected && (
+                <button
+                  type="button"
+                  onClick={() => setUseLiveBackend((prev) => !prev)}
+                  style={{
+                    padding: '6px 12px',
+                    borderRadius: '8px',
+                    border: '1px solid #475569',
+                    background: '#1e293b',
+                    color: '#e2e8f0',
+                    fontSize: '12px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {useLiveBackend ? 'Mode: Live Backend' : 'Mode: Demo Slider'}
+                </button>
+              )}
+
+              <div className="status">
+                {backendConnected ? '● Backend Connected' : '● System Ready (Demo)'}
+              </div>
             </div>
           </header>
 
@@ -173,9 +304,13 @@ function App() {
 
               <div className="metric-card">
                 <div className="metric-label">MODEL STATUS</div>
-                <div className="metric-value">Ready</div>
+                <div className="metric-value">
+                  {modelInfo ? modelInfo.status : 'Ready'}
+                </div>
                 <div className="metric-description">
-                  Frontend initialized
+                  {modelInfo
+                    ? `${modelInfo.mode} · ${benchmarks?.material?.name ?? 'Inconel 718'}`
+                    : 'Frontend initialized'}
                 </div>
               </div>
 
@@ -194,19 +329,19 @@ function App() {
               <div className="metric-card">
                 <div className="metric-label">TEMPERATURE</div>
                 <div className="metric-value">
-                  {temperature} °C
+                  {displayTemp} °C
                 </div>
                 <div className="metric-description">
-                  Demo temperature
+                  {isLiveMode && alertInfo
+                    ? `Alert: ${alertInfo.status}`
+                    : 'Demo temperature'}
                 </div>
               </div>
 
               <div className="metric-card">
                 <div className="metric-label">MODEL ACCURACY</div>
-                <div className="metric-value">--</div>
-                <div className="metric-description">
-                  Awaiting validation results
-                </div>
+                <div className="metric-value">{accuracyCardValue}</div>
+                <div className="metric-description">{accuracyCardNote}</div>
               </div>
 
             </div>
@@ -223,7 +358,10 @@ function App() {
                 isPlaying={simulationIsPlaying}
                 speed={speed}
                 resetSignal={resetSignal}
-                temperature={temperature}
+                temperature={displayTemp}
+                regions={isLiveMode ? liveRegions : null}
+                minTemp={rangeMin}
+                maxTemp={rangeMax}
               />
             </div>
 
@@ -242,16 +380,22 @@ function App() {
               </h2>
 
               <p className="metric-description">
-                Regional temperature readings
+                {isLiveMode
+                  ? 'Live regional readings from FastAPI backend'
+                  : 'Regional temperature readings'}
               </p>
 
               <div style={{ marginTop: '22px' }}>
                 {regionalTemperatures.map((region) => {
-                  const color = getTemperatureColor(region.value)
+                  const color = getTemperatureColor(
+                    region.value,
+                    rangeMin,
+                    rangeMax
+                  )
 
-                  const percentage =
-                    ((region.value - MIN_TEMPERATURE) /
-                      (MAX_TEMPERATURE - MIN_TEMPERATURE)) * 100
+                  const rawPercent =
+                    ((region.value - rangeMin) / (rangeMax - rangeMin)) * 100
+                  const percentage = Math.max(0, Math.min(100, rawPercent))
 
                   return (
                     <div
@@ -300,7 +444,9 @@ function App() {
               </div>
 
               <p className="metric-description">
-                Regional values are illustrative demo data.
+                {isLiveMode && alertInfo
+                  ? alertInfo.message
+                  : 'Regional values are illustrative demo data.'}
               </p>
             </div>
 
@@ -334,7 +480,7 @@ function App() {
                   </div>
 
                   <div className="metric-value">
-                    {temperature} °C
+                    {displayTemp} °C
                   </div>
 
                   <div className="metric-description">
@@ -405,18 +551,18 @@ function App() {
                   fontSize: '11px',
                 }}
               >
-                <span>20°C Blue</span>
-                <span>40°C Cyan</span>
-                <span>60°C Green</span>
-                <span>80°C Yellow</span>
-                <span>100°C Red</span>
+                <span>{rangeMin}°C Blue</span>
+                <span>{Math.round(rangeMin + (rangeMax - rangeMin) * 0.25)}°C Cyan</span>
+                <span>{Math.round(rangeMin + (rangeMax - rangeMin) * 0.5)}°C Green</span>
+                <span>{Math.round(rangeMin + (rangeMax - rangeMin) * 0.75)}°C Yellow</span>
+                <span>{rangeMax}°C Red</span>
               </div>
 
             </div>
 
           </section>
 
-          {/* Simulation Controls */}
+          {/* Simulation Controls & Inverse Sensor Panel */}
           <section className="bottom-grid">
             <div className="info-panel">
               <SimulationControls
@@ -428,6 +574,19 @@ function App() {
                 onReset={handleReset}
                 onTimeChange={handleTimeChange}
                 onSpeedChange={handleSpeedChange}
+              />
+            </div>
+
+            <div className="info-panel">
+              <InverseSensorPanel
+                backendConnected={backendConnected}
+                sensorsData={sensorsData}
+                inverseResult={inverseResult}
+                sampleLimit={sampleLimit}
+                loadingInverse={loadingInverse}
+                errorMessage={inverseError}
+                onSampleLimitChange={setSampleLimit}
+                onRunInverse={handleRunInverse}
               />
             </div>
           </section>

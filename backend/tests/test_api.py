@@ -1,6 +1,7 @@
 """Tests for the AeroTwin FastAPI backend."""
 
 from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
 
 from backend.app.main import app
 
@@ -28,4 +29,169 @@ def test_predict_valid_coordinates() -> None:
 def test_predict_rejects_out_of_range_time() -> None:
     payload = {"x": 0.2, "y": 0.4, "z": 0.1, "t": -1.0}
     response = client.post("/api/v1/predict", json=payload)
+    assert response.status_code == 422
+
+
+def test_simulate_snapshot_returns_stats_and_points() -> None:
+    response = client.get("/api/v1/simulate?t=25.0&num_points=20")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["t"] == 25.0
+    assert len(body["points"]) == 20
+    assert body["min_temp"] <= body["avg_temp"] <= body["max_temp"]
+
+
+def test_simulate_rejects_invalid_time() -> None:
+    response = client.get("/api/v1/simulate?t=65.0")
+    assert response.status_code == 422
+
+
+def test_model_info_endpoint() -> None:
+    response = client.get("/api/v1/model-info")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "ready"
+    assert body["supported_time_range"] == [0.0, 60.0]
+
+
+def test_simulate_timeline_returns_ordered_frames() -> None:
+    response = client.get("/api/v1/simulate-timeline?steps=13&num_points=10")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["steps"] == 13
+    assert body["t_start"] == 0.0
+    assert body["t_end"] == 60.0
+    assert len(body["frames"]) == 13
+    assert body["frames"][0]["t"] == 0.0
+    assert body["frames"][-1]["t"] == 60.0
+    assert body["frames"][-1]["avg_temp"] > body["frames"][0]["avg_temp"]
+
+
+def test_simulate_timeline_rejects_invalid_steps() -> None:
+    response = client.get("/api/v1/simulate-timeline?steps=1")
+    assert response.status_code == 422
+
+
+def test_alerts_normal_at_start() -> None:
+    response = client.get("/api/v1/alerts?t=0.0&num_points=20")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "NORMAL"
+    assert body["hotspot"]["temperature"] == body["max_temp"]
+
+
+def test_alerts_critical_at_high_time() -> None:
+    response = client.get("/api/v1/alerts?t=60.0&num_points=20")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "CRITICAL"
+    assert body["max_temp"] >= body["critical_threshold"]
+
+
+def test_alerts_rejects_inverted_thresholds() -> None:
+    response = client.get("/api/v1/alerts?t=5.0&warning_threshold=700&critical_threshold=650")
+    assert response.status_code == 422
+
+
+def test_websocket_stream_simulation() -> None:
+    frames = []
+    with client.websocket_connect("/ws/simulate?start_t=0&end_t=4&step=2&delay=0&num_points=10") as ws:
+        while True:
+            try:
+                frames.append(ws.receive_json())
+            except WebSocketDisconnect:
+                break
+
+    assert [f["t"] for f in frames] == [0.0, 2.0, 4.0]
+    assert all("status" in f and "hotspot" in f for f in frames)
+
+
+def test_regions_returns_six_turbine_parts_in_celsius() -> None:
+    response = client.get("/api/v1/regions?t=12.5&unit=C")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["simulation_time"] == 12.5
+    assert body["temperature_unit"] == "C"
+    expected_keys = {
+        "main_casing",
+        "front_ring",
+        "rear_ring",
+        "rotor_hub",
+        "rotor_blades",
+        "central_shaft",
+    }
+    assert set(body["regions"].keys()) == expected_keys
+
+
+def test_regions_supports_kelvin_and_rejects_bad_unit() -> None:
+    c_val = client.get("/api/v1/regions?t=5.0&unit=C").json()["regions"]["central_shaft"]
+    k_val = client.get("/api/v1/regions?t=5.0&unit=K").json()["regions"]["central_shaft"]
+    assert abs((k_val - c_val) - 273.15) < 0.05
+
+    bad = client.get("/api/v1/regions?t=5.0&unit=F")
+    assert bad.status_code == 422
+
+
+def test_benchmarks_returns_material_and_timing() -> None:
+    response = client.get("/api/v1/benchmarks?num_points=50")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["sample_points"] == 50
+    assert body["inference_ms"] >= 0.0
+    assert body["is_placeholder"] is True
+    assert body["material"]["name"] == "Inconel 718"
+
+
+def test_benchmarks_rejects_invalid_num_points() -> None:
+    response = client.get("/api/v1/benchmarks?num_points=2")
+    assert response.status_code == 422
+
+
+def test_inverse_estimates_inconel_conductivity() -> None:
+    payload = {
+        "samples": [
+            {"x": 0.1, "y": 0.2, "z": 0.3, "t": 1.0, "temperature_c": 290.0},
+            {"x": 0.4, "y": 0.5, "z": 0.6, "t": 2.0, "temperature_c": 300.0},
+            {"x": 0.7, "y": 0.3, "z": 0.2, "t": 3.0, "temperature_c": 310.0},
+        ]
+    }
+    response = client.post("/api/v1/inverse", json=payload)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["material"] == "Inconel 718"
+    assert body["avg_temperature_c"] == 300.0
+    assert body["estimated_conductivity_w_mk"] == 15.6
+    assert body["within_validated_range"] is True
+
+
+def test_inverse_rejects_too_few_samples() -> None:
+    payload = {
+        "samples": [
+            {"x": 0.1, "y": 0.2, "z": 0.3, "t": 1.0, "temperature_c": 300.0},
+        ]
+    }
+    response = client.post("/api/v1/inverse", json=payload)
+    assert response.status_code == 422
+
+
+def test_sensors_returns_dataset_and_conductivity() -> None:
+    response = client.get("/api/v1/sensors?limit=10")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["source"] == "Data/sensor_data.csv"
+    assert body["total_available"] == 100
+    assert body["returned_count"] == 10
+    assert len(body["samples"]) == 10
+    assert body["min_temp_c"] <= body["avg_temp_c"] <= body["max_temp_c"]
+
+    inverse_res = client.post("/api/v1/inverse", json={"samples": body["samples"]})
+    assert inverse_res.status_code == 200
+    assert (
+        inverse_res.json()["estimated_conductivity_w_mk"]
+        == body["estimated_conductivity_w_mk"]
+    )
+
+
+def test_sensors_rejects_invalid_limit() -> None:
+    response = client.get("/api/v1/sensors?limit=1")
     assert response.status_code == 422

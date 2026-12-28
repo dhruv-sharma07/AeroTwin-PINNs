@@ -24,35 +24,57 @@
 
 ```text
 AeroTwin-PINNs/
-├── data/               # Raw & preprocessed datasets (kept lightweight / gitignored if large)
-├── docs/               # Kickoff notes, methodology documentation, report & PPT drafts
-├── notebooks/          # Exploratory Data Analysis (EDA) & prototype experiments
-├── results/            # Evaluation metrics, loss curves, and flow-field plots
-├── src/                # Modular Python source code (data, models, physics loss, evaluation)
-├── .gitignore
-├── requirements.txt
+├── backend/            # FastAPI server, thermal service, schemas, WebSocket, pytest suite
+├── frontend/           # React + Vite + Three.js 3D turbine dashboard
+├── Data/               # Inconel 718 material properties, collocation and sensor datasets
+├── Mathematics/        # 3D heat conduction PDE and boundary condition definitions
+├── Model/              # PyTorch AeroTwinPINN training script and saved weights
+├── Validation/         # Dataset and physics residual validation scripts
+├── docs/               # API contract, kickoff notes, and work distribution docs
+├── src/                # General domain sampling utilities
 └── README.md
 ```
 
 ---
 
-## Quick Setup
+## Quick Setup & Run
+
+### 1. Backend (FastAPI)
 
 ```bash
-# 1. Clone the repository
 git clone https://github.com/dhruv-sharma07/AeroTwin-PINNs.git
 cd AeroTwin-PINNs
 
-# 2. Create & activate virtual environment
 python -m venv venv
 # Windows:
 venv\Scripts\activate
 # macOS/Linux:
 # source venv/bin/activate
 
-# 3. Install dependencies
-pip install -r requirements.txt
+pip install -r backend/requirements.txt
+uvicorn backend.app.main:app --reload
 ```
+
+* API docs: `http://127.0.0.1:8000/docs`
+* Run backend tests: `pytest backend/tests -v`
+
+### 2. Frontend (React + Three.js)
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+* Dashboard URL: `http://localhost:5173`
+
+---
+
+## Project Docs
+
+* [Backend API Contract](docs/api_contract.md)
+* [Frontend Integration Guide](FRONTEND_INTEGRATION.md)
+* [Team Work Distribution](docs/work_distribution.md)
 
 ---
 
