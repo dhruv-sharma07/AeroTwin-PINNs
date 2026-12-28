@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from 'react'
 import './App.css'
 import TurbineScene from './components/TurbineScene'
@@ -18,6 +17,7 @@ import {
   MIN_TEMPERATURE,
   MAX_TEMPERATURE,
 } from './utils/temperatureColor'
+import { interpolateTimelineFrame } from './utils/interpolateTimeline'
 
 const SIMULATION_DURATION = 60
 const TIMELINE_DURATION = 10
@@ -73,14 +73,9 @@ function App() {
     rangeMax
   )
 
-  // Select the closest backend frame for the current slider timestamp.
+  // Interpolate backend frames for smooth temperature changes.
   const selectedTimelineFrame = isTimelineAvailable
-    ? timelineFrames.reduce((closest, frame) => {
-        return Math.abs(frame.t - simulationTime) <
-          Math.abs(closest.t - simulationTime)
-          ? frame
-          : closest
-      }, timelineFrames[0])
+    ? interpolateTimelineFrame(timelineFrames, simulationTime)
     : null
 
   // Build regional readings from live backend output or fallback demo slider.
