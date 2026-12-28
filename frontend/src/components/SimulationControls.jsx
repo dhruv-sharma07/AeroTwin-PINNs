@@ -3,14 +3,13 @@ function SimulationControls({
   simulationTime,
   isPlaying,
   speed,
+  duration = 60,
   onPlay,
   onPause,
   onReset,
   onTimeChange,
   onSpeedChange,
 }) {
-  const duration = 60
-
   const formatTime = (time) => {
     const minutes = Math.floor(time / 60)
     const seconds = (time % 60).toFixed(1)
@@ -42,7 +41,7 @@ function SimulationControls({
           min="0"
           max={duration}
           step="0.1"
-          value={simulationTime}
+          value={Math.min(simulationTime, duration)}
           onChange={(event) => onTimeChange(Number(event.target.value))}
           className="simulation-slider"
           aria-label="Simulation timeline"
@@ -50,7 +49,7 @@ function SimulationControls({
 
         <div className="timeline-labels">
           <span>00:00</span>
-          <span>01:00</span>
+          <span>{formatTime(duration)}</span>
         </div>
       </div>
 

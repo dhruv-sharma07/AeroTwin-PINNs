@@ -6,10 +6,7 @@ import { getTemperatureColor } from '../utils/temperatureColor'
 
 // Keep regional temperatures within the supported range.
 function getPartTemperature(baseTemperature, offset = 0) {
-  return Math.max(
-    20,
-    Math.min(100, baseTemperature + offset)
-  )
+  return Math.max(20, Math.min(100, baseTemperature + offset))
 }
 
 function Turbine({
@@ -20,6 +17,7 @@ function Turbine({
   regions = null,
   minTemp = 20,
   maxTemp = 100,
+  timelineFrame = null,
 }) {
   const rotorRef = useRef()
 
@@ -43,6 +41,9 @@ function Turbine({
   const rearRingColor = getTemperatureColor(rearRingTemp, minTemp, maxTemp)
   const shaftColor = getTemperatureColor(shaftTemp, minTemp, maxTemp)
   const hubColor = getTemperatureColor(hubTemp, minTemp, maxTemp)
+
+  const frameMinTemp = timelineFrame?.min_temp ?? 300
+  const frameMaxTemp = timelineFrame?.max_temp ?? 750
 
   useFrame((_, delta) => {
     if (isPlaying && rotorRef.current) {
@@ -147,9 +148,8 @@ function Turbine({
         {/* Twelve rotor blades with individual temperature zones */}
         {Array.from({ length: 12 }).map((_, index) => {
           const angle = (index / 12) * Math.PI * 2
-
-          // Create a smooth variation between neighboring blade temperatures.
-          const bladeTemperatureOffset = Math.sin(angle) * (regions ? 12 : 20)
+          const bladeTemperatureOffset =
+            Math.sin(angle) * (regions ? 12 : 20)
 
           const bladeTemperature = regions
             ? Math.max(
@@ -184,7 +184,6 @@ function Turbine({
               ]}
               rotation={[0, -angle, 0]}
             >
-              {/* Main blade */}
               <mesh>
                 <boxGeometry args={[0.16, 0.12, 0.95]} />
                 <meshStandardMaterial
@@ -194,7 +193,6 @@ function Turbine({
                 />
               </mesh>
 
-              {/* Blade tip */}
               <mesh position={[0, 0, 0.43]}>
                 <boxGeometry args={[0.18, 0.14, 0.12]} />
                 <meshStandardMaterial
@@ -206,6 +204,33 @@ function Turbine({
             </group>
           )
         })}
+
+        {/* Backend timeline temperature samples on one representative blade */}
+        {timelineFrame?.points?.map((point, index) => (
+          <mesh
+            key={`timeline-point-${index}`}
+            position={[
+              0.62 + point.x * 0.12,
+              point.y * 0.15,
+              point.z * 0.45,
+            ]}
+          >
+            <sphereGeometry args={[0.035, 12, 12]} />
+            <meshStandardMaterial
+              color={getTemperatureColor(
+                point.temperature,
+                frameMinTemp,
+                frameMaxTemp
+              )}
+              emissive={getTemperatureColor(
+                point.temperature,
+                frameMinTemp,
+                frameMaxTemp
+              )}
+              emissiveIntensity={0.25}
+            />
+          </mesh>
+        ))}
       </group>
 
       {/* Central shaft */}
@@ -248,6 +273,7 @@ function TurbineScene({
   regions = null,
   minTemp = 20,
   maxTemp = 100,
+  timelineFrame = null,
 }) {
   return (
     <Canvas
@@ -270,6 +296,7 @@ function TurbineScene({
         regions={regions}
         minTemp={minTemp}
         maxTemp={maxTemp}
+        timelineFrame={timelineFrame}
       />
 
       <Environment preset="city" />
@@ -277,10 +304,10 @@ function TurbineScene({
       <OrbitControls
         makeDefault
         target={[0, 0, 0]}
-        enablePan={true}
-        enableZoom={true}
-        enableRotate={true}
-        enableDamping={true}
+        enablePan
+        enableZoom
+        enableRotate
+        enableDamping
         dampingFactor={0.05}
         rotateSpeed={0.7}
         zoomSpeed={0.8}

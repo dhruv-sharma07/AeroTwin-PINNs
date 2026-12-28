@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from 'react'
 import './App.css'
 import TurbineScene from './components/TurbineScene'
@@ -10,6 +11,7 @@ import {
   fetchModelInfo,
   fetchRegions,
   fetchSensors,
+  fetchSimulationTimeline,
 } from './services/api'
 import {
   getTemperatureColor,
@@ -18,6 +20,7 @@ import {
 } from './utils/temperatureColor'
 
 const SIMULATION_DURATION = 60
+const TIMELINE_DURATION = 10
 const LIVE_MIN_TEMP = 100
 const LIVE_MAX_TEMP = 460
 
@@ -44,12 +47,41 @@ function App() {
   const [loadingInverse, setLoadingInverse] = useState(false)
   const [inverseError, setInverseError] = useState('')
 
-  const isLiveMode = backendConnected && useLiveBackend && liveRegions !== null
+  // Week 3: Backend 10-second simulation timeline.
+  const [timelineFrames, setTimelineFrames] = useState([])
+  const [timelineError, setTimelineError] = useState('')
+
+  // Use the backend timeline duration when its frames are available.
+  const activeSimulationDuration =
+    timelineFrames.length > 0
+      ? TIMELINE_DURATION
+      : SIMULATION_DURATION
+
+  const isTimelineAvailable = timelineFrames.length > 0
+
+  const isLiveMode =
+    backendConnected && useLiveBackend && liveRegions !== null
+
   const rangeMin = isLiveMode ? LIVE_MIN_TEMP : MIN_TEMPERATURE
   const rangeMax = isLiveMode ? LIVE_MAX_TEMP : MAX_TEMPERATURE
 
   const displayTemp = isLiveMode ? liveRegions.main_casing : temperature
-  const temperatureColor = getTemperatureColor(displayTemp, rangeMin, rangeMax)
+
+  const temperatureColor = getTemperatureColor(
+    displayTemp,
+    rangeMin,
+    rangeMax
+  )
+
+  // Select the closest backend frame for the current slider timestamp.
+  const selectedTimelineFrame = isTimelineAvailable
+    ? timelineFrames.reduce((closest, frame) => {
+        return Math.abs(frame.t - simulationTime) <
+          Math.abs(closest.t - simulationTime)
+          ? frame
+          : closest
+      }, timelineFrames[0])
+    : null
 
   // Build regional readings from live backend output or fallback demo slider.
   const regionalTemperatures = isLiveMode
@@ -73,64 +105,122 @@ function App() {
   // Check if FastAPI backend is reachable on startup.
   useEffect(() => {
     const controller = new AbortController()
+
     async function loadBackendMeta() {
       try {
         const [info, bench] = await Promise.all([
           fetchModelInfo(controller.signal),
           fetchBenchmarks(100, controller.signal),
         ])
+
         setModelInfo(info)
         setBenchmarks(bench)
         setBackendConnected(true)
         setUseLiveBackend(true)
       } catch {
-        setBackendConnected(false)
+        if (!controller.signal.aborted) {
+          setBackendConnected(false)
+        }
       }
     }
+
     loadBackendMeta()
+
     return () => controller.abort()
   }, [])
 
-  // Query live regional temperatures and safety alerts when simulationTime updates.
+  // Fetch 11 frames covering the 0-10 second timeline.
+  useEffect(() => {
+    if (!backendConnected) {
+      return
+    }
+
+    const controller = new AbortController()
+
+    async function loadTimeline() {
+      try {
+        setTimelineError('')
+
+        const result = await fetchSimulationTimeline(
+          11,
+          30,
+          TIMELINE_DURATION,
+          controller.signal
+        )
+
+        setTimelineFrames(result.frames)
+      } catch {
+        if (!controller.signal.aborted) {
+          setTimelineError('Unable to load the simulation timeline.')
+        }
+      }
+    }
+
+    loadTimeline()
+
+    return () => controller.abort()
+  }, [backendConnected])
+
+  // Keep playback within the 10-second window when timeline data arrives.
+  useEffect(() => {
+    if (timelineFrames.length > 0) {
+      setSimulationTime((currentTime) =>
+        Math.min(currentTime, TIMELINE_DURATION)
+      )
+    }
+  }, [timelineFrames.length])
+
+  // Query live regional temperatures and safety alerts.
   const queryTime = Math.round(simulationTime * 2) / 2
+
   useEffect(() => {
     if (!backendConnected || !useLiveBackend) {
       return
     }
+
     const controller = new AbortController()
+
     async function syncSimulation() {
       try {
         const [regionRes, alertRes] = await Promise.all([
           fetchRegions(queryTime, 'C', controller.signal),
           fetchAlerts(queryTime, 30, controller.signal),
         ])
+
         setLiveRegions(regionRes.regions)
         setAlertInfo(alertRes)
       } catch {
-        // Ignore aborted requests during fast playback or fallback silently.
+        // Ignore aborted requests during playback.
       }
     }
+
     syncSimulation()
+
     return () => controller.abort()
   }, [backendConnected, useLiveBackend, queryTime])
 
-  // Load observed sensor readings when backend is online or sample size changes.
+  // Load observed sensor readings.
   useEffect(() => {
     if (!backendConnected) {
       return
     }
+
     const controller = new AbortController()
+
     async function loadSensors() {
       try {
         const res = await fetchSensors(sampleLimit, controller.signal)
+
         setSensorsData(res)
         setInverseResult(null)
         setInverseError('')
       } catch {
-        // Keep last loaded readings if request aborts or temporarily fails.
+        // Keep last loaded readings if a request fails.
       }
     }
+
     loadSensors()
+
     return () => controller.abort()
   }, [backendConnected, sampleLimit])
 
@@ -138,8 +228,10 @@ function App() {
     if (!sensorsData?.samples?.length) {
       return
     }
+
     setLoadingInverse(true)
     setInverseError('')
+
     try {
       const res = await estimateConductivity(sensorsData.samples)
       setInverseResult(res)
@@ -150,26 +242,29 @@ function App() {
     }
   }
 
-  // Automatically advance simulation time.
+  // Automatically advance playback within the active duration.
   useEffect(() => {
-    if (!isPlaying || simulationTime >= SIMULATION_DURATION) {
+    if (!isPlaying || simulationTime >= activeSimulationDuration) {
       return
     }
 
     const interval = setInterval(() => {
       setSimulationTime((currentTime) =>
-        Math.min(currentTime + 0.1 * speed, SIMULATION_DURATION)
+        Math.min(
+          currentTime + 0.1 * speed,
+          activeSimulationDuration
+        )
       )
     }, 100)
 
     return () => clearInterval(interval)
-  }, [isPlaying, speed, simulationTime])
+  }, [isPlaying, speed, simulationTime, activeSimulationDuration])
 
   const simulationIsPlaying =
-    isPlaying && simulationTime < SIMULATION_DURATION
+    isPlaying && simulationTime < activeSimulationDuration
 
   const handlePlay = () => {
-    if (simulationTime >= SIMULATION_DURATION) {
+    if (simulationTime >= activeSimulationDuration) {
       setSimulationTime(0)
     }
 
@@ -289,7 +384,9 @@ function App() {
               )}
 
               <div className="status">
-                {backendConnected ? '● Backend Connected' : '● System Ready (Demo)'}
+                {backendConnected
+                  ? '● Backend Connected'
+                  : '● System Ready (Demo)'}
               </div>
             </div>
           </header>
@@ -362,12 +459,33 @@ function App() {
                 regions={isLiveMode ? liveRegions : null}
                 minTemp={rangeMin}
                 maxTemp={rangeMax}
+                timelineFrame={selectedTimelineFrame}
               />
             </div>
 
             <p className="metric-description">
               Drag to rotate · Scroll to zoom · Right-click to pan
             </p>
+
+            <p className="metric-description">
+              {timelineError
+                ? timelineError
+                : isTimelineAvailable
+                  ? `Timeline: ${timelineFrames.length} frames · ${TIMELINE_DURATION} seconds · ${selectedTimelineFrame?.mode ?? 'simulation'}`
+                  : backendConnected
+                    ? 'Loading 10-second simulation timeline...'
+                    : 'Timeline will load when the backend connects.'}
+            </p>
+
+            {selectedTimelineFrame && (
+              <p className="metric-description">
+                Selected frame: {selectedTimelineFrame.t.toFixed(1)} s
+                {' · '}
+                Average temperature: {selectedTimelineFrame.avg_temp.toFixed(2)} K
+                {' · '}
+                {selectedTimelineFrame.points.length} sample points
+              </p>
+            )}
           </section>
 
           {/* Temperature Analytics */}
@@ -395,6 +513,7 @@ function App() {
 
                   const rawPercent =
                     ((region.value - rangeMin) / (rangeMax - rangeMin)) * 100
+
                   const percentage = Math.max(0, Math.min(100, rawPercent))
 
                   return (
@@ -523,7 +642,6 @@ function App() {
                 <span>100°C</span>
               </div>
 
-              {/* Temperature Legend */}
               <h3
                 style={{
                   fontSize: '14px',
@@ -569,6 +687,7 @@ function App() {
                 simulationTime={simulationTime}
                 isPlaying={simulationIsPlaying}
                 speed={speed}
+                duration={activeSimulationDuration}
                 onPlay={handlePlay}
                 onPause={handlePause}
                 onReset={handleReset}
