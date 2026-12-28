@@ -7,14 +7,21 @@ import math
 from pathlib import Path
 import time
 
+from Validation.residuals import calculate_heat_residual
+
 MAX_SIMULATION_TIME = 60.0
+
+
+def _raw_point_temperature(x: float, y: float, z: float, t: float) -> float:
+    """Evaluate smooth baseline temperature (Kelvin) without rounding."""
+    spatial_term = math.exp(-0.5 * (x * x + y * y + 0.25 * z * z))
+    time_growth = 1.0 - math.exp(-0.35 * t)
+    return 300.0 + 450.0 * spatial_term * (0.4 + 0.6 * time_growth)
 
 
 def predict_point_temperature(x: float, y: float, z: float, t: float) -> float:
     """Compute a smooth, deterministic temperature (in Kelvin) for coordinate (x, y, z) at time t."""
-    spatial_term = math.exp(-0.5 * (x * x + y * y + 0.25 * z * z))
-    time_growth = 1.0 - math.exp(-0.35 * t)
-    return round(300.0 + 450.0 * spatial_term * (0.4 + 0.6 * time_growth), 3)
+    return round(_raw_point_temperature(x, y, z, t), 3)
 
 
 def generate_blade_grid(num_points: int) -> list[tuple[float, float, float]]:
@@ -178,59 +185,74 @@ def _read_material_json() -> dict | None:
         return json.load(f)
 
 
-def load_material_summary() -> dict:
+def _load_material_physics() -> dict:
     raw = _read_material_json()
     if raw:
         props = raw["thermal_properties"]
+        cond_data = props["thermal_conductivity"]
         return {
             "name": raw["material_name"],
             "type": raw["material_type"],
-            "density_kg_m3": props["density"]["value"],
-            "specific_heat_j_kg_k": props["specific_heat"]["value"],
-            "conductivity_range_c": props["thermal_conductivity"]["validated_interpolation_range"],
+            "density": props["density"]["value"],
+            "specific_heat": props["specific_heat"]["value"],
+            "table": cond_data["table"],
+            "valid_range": cond_data["validated_interpolation_range"],
+            "heat_generation": raw["model_assumptions"]["heat_generation"],
             "source": "Data/material.json",
         }
     return {
         "name": "Inconel 718",
         "type": "Nickel-based superalloy",
-        "density_kg_m3": 8220,
-        "specific_heat_j_kg_k": 420,
-        "conductivity_range_c": [20, 650],
+        "density": 8220,
+        "specific_heat": 420,
+        "table": DEFAULT_CONDUCTIVITY_TABLE,
+        "valid_range": [20, 650],
+        "heat_generation": 0,
         "source": "default-spec",
     }
 
 
-def _interpolate_conductivity(temp_c: float, table: list[list[float]]) -> float:
+def load_material_summary() -> dict:
+    mat = _load_material_physics()
+    return {
+        "name": mat["name"],
+        "type": mat["type"],
+        "density_kg_m3": mat["density"],
+        "specific_heat_j_kg_k": mat["specific_heat"],
+        "conductivity_range_c": mat["valid_range"],
+        "source": mat["source"],
+    }
+
+
+def _conductivity_and_slope(temp_c: float, table: list[list[float]]) -> tuple[float, float]:
     if temp_c <= table[0][0]:
-        return float(table[0][1])
+        return float(table[0][1]), 0.0
     if temp_c >= table[-1][0]:
-        return float(table[-1][1])
+        return float(table[-1][1]), 0.0
     for i in range(len(table) - 1):
         t1, k1 = table[i]
         t2, k2 = table[i + 1]
         if t1 <= temp_c <= t2:
-            return round(k1 + ((temp_c - t1) / (t2 - t1)) * (k2 - k1), 3)
-    return float(table[-1][1])
+            slope = (k2 - k1) / (t2 - t1)
+            k = k1 + slope * (temp_c - t1)
+            return round(k, 3), round(slope, 6)
+    return float(table[-1][1]), 0.0
+
+
+def _interpolate_conductivity(temp_c: float, table: list[list[float]]) -> float:
+    return _conductivity_and_slope(temp_c, table)[0]
 
 
 def estimate_thermal_conductivity(samples: list[dict]) -> dict:
-    raw = _read_material_json()
-    if raw:
-        cond_data = raw["thermal_properties"]["thermal_conductivity"]
-        table = cond_data["table"]
-        valid_range = cond_data["validated_interpolation_range"]
-        material_name = raw["material_name"]
-    else:
-        table = DEFAULT_CONDUCTIVITY_TABLE
-        valid_range = [20, 650]
-        material_name = "Inconel 718"
+    mat = _load_material_physics()
+    valid_range = mat["valid_range"]
 
     avg_temp_c = round(sum(s["temperature_c"] for s in samples) / len(samples), 2)
     within_range = valid_range[0] <= avg_temp_c <= valid_range[1]
-    estimated_k = _interpolate_conductivity(avg_temp_c, table)
+    estimated_k = _interpolate_conductivity(avg_temp_c, mat["table"])
 
     return {
-        "material": material_name,
+        "material": mat["name"],
         "sample_count": len(samples),
         "avg_temperature_c": avg_temp_c,
         "estimated_conductivity_w_mk": estimated_k,
@@ -306,4 +328,84 @@ def get_sensor_dataset(limit: int = 20) -> dict:
         "avg_temp_c": conductivity["avg_temperature_c"],
         "estimated_conductivity_w_mk": conductivity["estimated_conductivity_w_mk"],
         "samples": selected,
+    }
+
+
+def _finite_diff_derivatives(
+    x: float,
+    y: float,
+    z: float,
+    t: float,
+    eps: float = 1e-3,
+    dt: float = 1e-3,
+) -> dict[str, float]:
+    """Compute central finite-difference spatial and time derivatives at (x, y, z, t)."""
+    center = _raw_point_temperature(x, y, z, t)
+    dT_dx = (_raw_point_temperature(x + eps, y, z, t) - _raw_point_temperature(x - eps, y, z, t)) / (2.0 * eps)
+    dT_dy = (_raw_point_temperature(x, y + eps, z, t) - _raw_point_temperature(x, y - eps, z, t)) / (2.0 * eps)
+    dT_dz = (_raw_point_temperature(x, y, z + eps, t) - _raw_point_temperature(x, y, z - eps, t)) / (2.0 * eps)
+
+    d2T_dx2 = (_raw_point_temperature(x + eps, y, z, t) - 2.0 * center + _raw_point_temperature(x - eps, y, z, t)) / (eps * eps)
+    d2T_dy2 = (_raw_point_temperature(x, y + eps, z, t) - 2.0 * center + _raw_point_temperature(x, y - eps, z, t)) / (eps * eps)
+    d2T_dz2 = (_raw_point_temperature(x, y, z + eps, t) - 2.0 * center + _raw_point_temperature(x, y, z - eps, t)) / (eps * eps)
+
+    t_prev = max(0.0, t - dt)
+    t_next = t + dt
+    dT_dt = (_raw_point_temperature(x, y, z, t_next) - _raw_point_temperature(x, y, z, t_prev)) / (t_next - t_prev)
+
+    return {
+        "dT_dt": dT_dt,
+        "dT_dx": dT_dx,
+        "dT_dy": dT_dy,
+        "dT_dz": dT_dz,
+        "d2T_dx2": d2T_dx2,
+        "d2T_dy2": d2T_dy2,
+        "d2T_dz2": d2T_dz2,
+    }
+
+
+def evaluate_physics_audit(t: float = 10.0, num_points: int = 30) -> dict:
+    """Evaluate 3D transient heat-equation residuals across sampled blade points."""
+    mat = _load_material_physics()
+    coords = generate_blade_grid(num_points)
+    residuals: list[float] = []
+    conductivities: list[float] = []
+
+    for x, y, z in coords:
+        temp_c = _raw_point_temperature(x, y, z, t) - 273.15
+        k, dk_dt = _conductivity_and_slope(temp_c, mat["table"])
+        derivs = _finite_diff_derivatives(x, y, z, t)
+        res = calculate_heat_residual(
+            dT_dt=derivs["dT_dt"],
+            dT_dx=derivs["dT_dx"],
+            dT_dy=derivs["dT_dy"],
+            dT_dz=derivs["dT_dz"],
+            d2T_dx2=derivs["d2T_dx2"],
+            d2T_dy2=derivs["d2T_dy2"],
+            d2T_dz2=derivs["d2T_dz2"],
+            density=mat["density"],
+            specific_heat=mat["specific_heat"],
+            conductivity=k,
+            conductivity_slope=dk_dt,
+            heat_generation=mat["heat_generation"],
+        )
+        residuals.append(res)
+        conductivities.append(k)
+
+    mean_abs = sum(abs(r) for r in residuals) / len(residuals)
+    rms = math.sqrt(sum(r * r for r in residuals) / len(residuals))
+    max_abs = max(abs(r) for r in residuals)
+
+    return {
+        "t": t,
+        "material": mat["name"],
+        "sample_points": num_points,
+        "mean_abs_residual": round(mean_abs, 4),
+        "rms_residual": round(rms, 4),
+        "max_abs_residual": round(max_abs, 4),
+        "avg_conductivity_w_mk": round(sum(conductivities) / len(conductivities), 3),
+        "pde_equation": "rho * cp * dT/dt - k(T) * Laplacian(T) - (dk/dT) * |grad(T)|^2 - Q = 0",
+        "mode": "baseline-pde-audit",
+        "is_placeholder": True,
+        "note": "Evaluates 3D heat-equation PDE residuals across blade points using Validation/residuals.py and Data/material.json.",
     }

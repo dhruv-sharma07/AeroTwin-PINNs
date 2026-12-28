@@ -195,3 +195,20 @@ def test_sensors_returns_dataset_and_conductivity() -> None:
 def test_sensors_rejects_invalid_limit() -> None:
     response = client.get("/api/v1/sensors?limit=1")
     assert response.status_code == 422
+
+
+def test_physics_audit_returns_pde_residuals() -> None:
+    response = client.get("/api/v1/physics-audit?t=10.0&num_points=25")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["material"] == "Inconel 718"
+    assert body["sample_points"] == 25
+    assert body["mean_abs_residual"] >= 0.0
+    assert body["rms_residual"] >= body["mean_abs_residual"]
+    assert body["max_abs_residual"] >= body["rms_residual"]
+    assert body["avg_conductivity_w_mk"] > 10.0
+
+
+def test_physics_audit_rejects_invalid_points() -> None:
+    response = client.get("/api/v1/physics-audit?num_points=2")
+    assert response.status_code == 422
