@@ -157,3 +157,17 @@ class SensorDatasetResponse(BaseModel):
     avg_temp_c: float
     estimated_conductivity_w_mk: float
     samples: list[SensorReading]
+
+
+class PhysicsAuditResponse(BaseModel):
+    t: float
+    material: str
+    sample_points: int
+    mean_abs_residual: float
+    rms_residual: float
+    max_abs_residual: float
+    avg_conductivity_w_mk: float
+    pde_equation: str
+    mode: str
+    is_placeholder: bool
+    note: str

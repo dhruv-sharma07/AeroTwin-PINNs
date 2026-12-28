@@ -9,6 +9,7 @@ from backend.app.schemas.prediction import (
     InverseRequest,
     InverseResponse,
     ModelInfoResponse,
+    PhysicsAuditResponse,
     PredictionRequest,
     PredictionResponse,
     RegionsResponse,
@@ -20,6 +21,7 @@ from backend.app.schemas.prediction import (
 from backend.app.services.thermal_service import (
     MAX_SIMULATION_TIME,
     estimate_thermal_conductivity,
+    evaluate_physics_audit,
     evaluate_thermal_alerts,
     get_model_benchmarks,
     get_regional_temperatures,
@@ -152,3 +154,17 @@ def get_sensors(
 ) -> SensorDatasetResponse:
     """Return observed turbine sensor points from Data/sensor_data.csv for inverse analysis."""
     return SensorDatasetResponse(**get_sensor_dataset(limit=limit))
+
+
+@router.get("/physics-audit", response_model=PhysicsAuditResponse)
+def get_physics_audit(
+    t: float = Query(
+        10.0,
+        ge=0.0,
+        le=MAX_SIMULATION_TIME,
+        description=f"Simulation time in seconds (0 to {int(MAX_SIMULATION_TIME)})",
+    ),
+    num_points: int = Query(30, ge=5, le=200, description="Number of blade points to audit"),
+) -> PhysicsAuditResponse:
+    """Evaluate 3D transient heat-equation PDE residuals across sampled blade points."""
+    return PhysicsAuditResponse(**evaluate_physics_audit(t=t, num_points=num_points))

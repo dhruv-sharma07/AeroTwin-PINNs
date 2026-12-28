@@ -224,3 +224,24 @@ Interactive Swagger UI: `http://127.0.0.1:8000/docs`
   ]
 }
 ```
+
+---
+
+## 12. Physics Heat-Equation Residual Audit
+* **`GET /api/v1/physics-audit?t=10.0&num_points=30`** (`t` in `0.0`–`60.0`, `num_points` in `5`–`200`)
+* **Response (`200 OK`):**
+```json
+{
+  "t": 10.0,
+  "material": "Inconel 718",
+  "sample_points": 30,
+  "mean_abs_residual": 8779502.3,
+  "rms_residual": 8795980.3918,
+  "max_abs_residual": 9407929.4438,
+  "avg_conductivity_w_mk": 17.64,
+  "pde_equation": "rho * cp * dT/dt - k(T) * Laplacian(T) - (dk/dT) * |grad(T)|^2 - Q = 0",
+  "mode": "baseline-pde-audit",
+  "is_placeholder": true,
+  "note": "Evaluates 3D heat-equation PDE residuals across blade points using Validation/residuals.py and Data/material.json."
+}
+```
