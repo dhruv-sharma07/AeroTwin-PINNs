@@ -230,3 +230,38 @@ def test_evaluate_returns_sensor_error_metrics() -> None:
 def test_evaluate_rejects_invalid_limit() -> None:
     response = client.get("/api/v1/evaluate?limit=1")
     assert response.status_code == 422
+
+
+def test_pinn_predict_uses_trained_checkpoint() -> None:
+    payload = {"x": 0.2, "y": 0.4, "z": 0.1, "t": 2.5, "model": "pinn"}
+    response = client.post("/api/v1/predict", json=payload)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["mode"] == "pinn-checkpoint"
+    assert body["unit"] == "K"
+    assert 700.0 <= body["temperature"] <= 900.0
+
+
+def test_model_info_pinn_reports_checkpoint_metadata() -> None:
+    response = client.get("/api/v1/model-info?model=pinn")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["mode"] == "pinn-checkpoint"
+    assert body["checkpoint_path"] == "Model/aerotwin_trained.pth"
+    assert body["parameter_count"] == 12865
+
+
+def test_regions_pinn_returns_six_regions() -> None:
+    response = client.get("/api/v1/regions?t=5.0&unit=C&model=pinn")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["mode"] == "pinn-checkpoint"
+    assert len(body["regions"]) == 6
+
+
+def test_evaluate_pinn_beats_baseline_on_sensor_data() -> None:
+    base = client.get("/api/v1/evaluate?limit=50&model=baseline").json()
+    pinn = client.get("/api/v1/evaluate?limit=50&model=pinn").json()
+    assert base["mode"] == "mock-baseline"
+    assert pinn["mode"] == "pinn-checkpoint"
+    assert pinn["mae_c"] < base["mae_c"]

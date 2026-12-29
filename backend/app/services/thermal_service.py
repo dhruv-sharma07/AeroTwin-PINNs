@@ -6,8 +6,12 @@ import json
 import math
 from pathlib import Path
 import time
+from typing import Literal
 
+from backend.app.services.pinn_loader import LoadedPINNModel, load_pinn_model
 from Validation.residuals import calculate_heat_residual
+
+ModelSelector = Literal["baseline", "pinn"]
 
 MAX_SIMULATION_TIME = 60.0
 
@@ -19,8 +23,48 @@ def _raw_point_temperature(x: float, y: float, z: float, t: float) -> float:
     return 300.0 + 450.0 * spatial_term * (0.4 + 0.6 * time_growth)
 
 
-def predict_point_temperature(x: float, y: float, z: float, t: float) -> float:
-    """Compute a smooth, deterministic temperature (in Kelvin) for coordinate (x, y, z) at time t."""
+def get_loaded_pinn_model() -> LoadedPINNModel:
+    """Load the primary trained PINN checkpoint and optional normalization stats."""
+    checkpoints = _discover_model_checkpoints()
+    if not checkpoints:
+        raise FileNotFoundError("No .pth or .pt PINN checkpoint found under Model/")
+
+    preferred = "Model/aerotwin_trained.pth"
+    checkpoint_rel = preferred if preferred in checkpoints else checkpoints[0]
+    checkpoint_abs = _repo_root() / checkpoint_rel
+    norm_abs = checkpoint_abs.parent / "normalization.json"
+    return load_pinn_model(
+        str(checkpoint_abs),
+        str(norm_abs) if norm_abs.is_file() else None,
+    )
+
+
+def _model_mode_label(model: ModelSelector) -> str:
+    return "pinn-checkpoint" if model == "pinn" else "mock-baseline"
+
+
+def _predict_temperature_c(
+    x: float,
+    y: float,
+    z: float,
+    t: float,
+    model: ModelSelector = "baseline",
+) -> float:
+    if model == "pinn":
+        return get_loaded_pinn_model().predict_celsius(x, y, z, t)
+    return kelvin_to_celsius(_raw_point_temperature(x, y, z, t))
+
+
+def predict_point_temperature(
+    x: float,
+    y: float,
+    z: float,
+    t: float,
+    model: ModelSelector = "baseline",
+) -> float:
+    """Compute temperature (in Kelvin) for coordinate (x, y, z) at time t."""
+    if model == "pinn":
+        return get_loaded_pinn_model().predict_kelvin(x, y, z, t)
     return round(_raw_point_temperature(x, y, z, t), 3)
 
 
@@ -147,17 +191,53 @@ def kelvin_to_celsius(temp_k: float) -> float:
     return round(temp_k - 273.15, 2)
 
 
-def get_regional_temperatures(t: float, unit: str = "C") -> dict:
+def get_regional_temperatures(
+    t: float,
+    unit: str = "C",
+    model: ModelSelector = "baseline",
+) -> dict:
     regions = {}
     for name, (x, y, z) in TURBINE_REGION_COORDS.items():
-        temp_k = predict_point_temperature(x, y, z, t)
-        regions[name] = kelvin_to_celsius(temp_k) if unit == "C" else round(temp_k, 2)
+        if unit == "C":
+            regions[name] = _predict_temperature_c(x, y, z, t, model=model)
+        else:
+            regions[name] = round(predict_point_temperature(x, y, z, t, model=model), 2)
 
     return {
         "simulation_time": t,
         "temperature_unit": unit,
-        "mode": "mock-baseline",
+        "mode": _model_mode_label(model),
         "regions": regions,
+    }
+
+
+def get_model_info_metadata(model: ModelSelector = "baseline") -> dict:
+    """Return active model status, checkpoint details, and validation metadata."""
+    checkpoints = _discover_model_checkpoints()
+    loaded = get_loaded_pinn_model() if model == "pinn" else None
+    if model == "pinn" and loaded is not None:
+        return {
+            "model_name": "AeroTwinPINN (4 -> 64x4 Tanh -> 1)",
+            "status": "ready",
+            "mode": "pinn-checkpoint",
+            "supported_time_range": [0.0, MAX_SIMULATION_TIME],
+            "accuracy_r2": None,
+            "mse": None,
+            "checkpoint_path": "Model/aerotwin_trained.pth",
+            "parameter_count": loaded.parameter_count,
+            "normalization_mode": loaded.normalization_mode,
+        }
+
+    return {
+        "model_name": "AeroTwin-PINN (Mock Placeholder)",
+        "status": "ready",
+        "mode": "mock-baseline",
+        "supported_time_range": [0.0, MAX_SIMULATION_TIME],
+        "accuracy_r2": None,
+        "mse": None,
+        "checkpoint_path": checkpoints[0] if checkpoints else None,
+        "parameter_count": None,
+        "normalization_mode": "analytical-baseline",
     }
 
 
@@ -426,7 +506,10 @@ def evaluate_physics_audit(t: float = 10.0, num_points: int = 30) -> dict:
     }
 
 
-def evaluate_against_sensors(limit: int = 100) -> dict:
+def evaluate_against_sensors(
+    limit: int = 100,
+    model: ModelSelector = "baseline",
+) -> dict:
     """Compare active predictions against observed sensor readings and list model checkpoints."""
     source, rows = _read_sensor_rows()
     selected = rows[:limit]
@@ -439,8 +522,8 @@ def evaluate_against_sensors(limit: int = 100) -> dict:
 
     for row in selected:
         obs_c = row["temperature_c"]
-        pred_c = kelvin_to_celsius(
-            _raw_point_temperature(row["x"], row["y"], row["z"], row["t"])
+        pred_c = _predict_temperature_c(
+            row["x"], row["y"], row["z"], row["t"], model=model
         )
         err = pred_c - obs_c
         abs_err = round(abs(err), 3)
@@ -464,6 +547,12 @@ def evaluate_against_sensors(limit: int = 100) -> dict:
     count = len(selected)
     mae_c = sum(abs_errors) / count
     rmse_c = math.sqrt(sum(e * e for e in errors) / count)
+    mode_label = _model_mode_label(model)
+    note = (
+        "Loaded trained AeroTwinPINN checkpoint weights against Data/sensor_data.csv."
+        if model == "pinn"
+        else "Baseline predictions compared against Data/sensor_data.csv; pass model=pinn to evaluate trained weights."
+    )
 
     return {
         "source": source,
@@ -475,6 +564,6 @@ def evaluate_against_sensors(limit: int = 100) -> dict:
         "mean_predicted_c": round(sum(predicted_temps) / count, 3),
         "available_checkpoints": _discover_model_checkpoints(),
         "sample_comparisons": comparisons,
-        "mode": "mock-baseline",
-        "note": "Baseline predictions compared against Data/sensor_data.csv; will track real PINN error once Model checkpoints are wired.",
+        "mode": mode_label,
+        "note": note,
     }
