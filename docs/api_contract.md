@@ -245,3 +245,22 @@ Interactive Swagger UI: `http://127.0.0.1:8000/docs`
   "note": "Evaluates 3D heat-equation PDE residuals across blade points using Validation/residuals.py and Data/material.json."
 }
 ```
+
+---
+
+## 13. Sensor Accuracy Evaluation & Checkpoint Discovery
+* **`GET /api/v1/evaluate?limit=100`** (`limit` range: `3` to `100`)
+* **Response (`200 OK`):**
+```json
+{
+  "source": "Data/sensor_data.csv",
+  "sample_count": 100,
+  "mae_c": 252.586,
+  "rmse_c": 261.742,
+  "max_abs_error_c": 405.123,
+  "mean_observed_c": 543.981,
+  "mean_predicted_c": 291.394,
+  "available_checkpoints": ["Model/aerotwin_trained.pth"],
+  "mode": "mock-baseline"
+}
+```
