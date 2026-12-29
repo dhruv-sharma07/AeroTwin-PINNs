@@ -19,7 +19,7 @@ Interactive Swagger UI: `http://127.0.0.1:8000/docs`
 ---
 
 ## 2. Model Status & Metadata
-* **`GET /api/v1/model-info`** (used by Dashboard **Model Status** & **Model Accuracy** cards)
+* **`GET /api/v1/model-info?model=baseline|pinn`** (used by Dashboard **Model Status** & **Model Accuracy** cards)
 * **Response (`200 OK`):**
 ```json
 {
@@ -28,15 +28,19 @@ Interactive Swagger UI: `http://127.0.0.1:8000/docs`
   "mode": "mock-baseline",
   "supported_time_range": [0.0, 60.0],
   "accuracy_r2": null,
-  "mse": null
+  "mse": null,
+  "checkpoint_path": "Model/aerotwin_trained.pth",
+  "parameter_count": null,
+  "normalization_mode": "analytical-baseline"
 }
 ```
+Pass `?model=pinn` to inspect `Model/aerotwin_trained.pth` (`12865` parameters, `mode: "pinn-checkpoint"`).
 
 ---
 
 ## 3. Single-Point Prediction
 * **`POST /api/v1/predict`**
-* **Request Body:** (`t` in `[0.0, 60.0]`)
+* **Request Body:** (`t` in `[0.0, 60.0]`, optional `model`: `"baseline"` or `"pinn"`)
 ```json
 {
   "x": 0.2,
@@ -249,18 +253,19 @@ Interactive Swagger UI: `http://127.0.0.1:8000/docs`
 ---
 
 ## 13. Sensor Accuracy Evaluation & Checkpoint Discovery
-* **`GET /api/v1/evaluate?limit=100`** (`limit` range: `3` to `100`)
+* **`GET /api/v1/evaluate?limit=100&model=baseline|pinn`** (`limit` range: `3` to `100`)
 * **Response (`200 OK`):**
 ```json
 {
   "source": "Data/sensor_data.csv",
   "sample_count": 100,
-  "mae_c": 252.586,
-  "rmse_c": 261.742,
-  "max_abs_error_c": 405.123,
+  "mae_c": 35.662,
+  "rmse_c": 41.038,
+  "max_abs_error_c": 79.644,
   "mean_observed_c": 543.981,
-  "mean_predicted_c": 291.394,
+  "mean_predicted_c": 508.702,
   "available_checkpoints": ["Model/aerotwin_trained.pth"],
-  "mode": "mock-baseline"
+  "mode": "pinn-checkpoint"
 }
 ```
+Defaults to `model=baseline`; pass `?model=pinn` to evaluate the saved `Model/aerotwin_trained.pth` weights directly against `Data/sensor_data.csv`.

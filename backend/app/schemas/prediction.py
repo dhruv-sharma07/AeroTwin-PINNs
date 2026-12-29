@@ -1,5 +1,7 @@
 """Schemas for turbine blade thermal prediction endpoints."""
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 from backend.app.services.thermal_service import MAX_SIMULATION_TIME
@@ -16,6 +18,10 @@ class PredictionRequest(BaseModel):
         ge=0.0,
         le=MAX_SIMULATION_TIME,
         description=f"Simulation time in seconds (0 to {int(MAX_SIMULATION_TIME)})",
+    )
+    model: Literal["baseline", "pinn"] = Field(
+        "baseline",
+        description="Prediction backend to query ('baseline' or trained 'pinn' checkpoint)",
     )
 
 
@@ -61,6 +67,9 @@ class ModelInfoResponse(BaseModel):
     supported_time_range: list[float]
     accuracy_r2: float | None = None
     mse: float | None = None
+    checkpoint_path: str | None = None
+    parameter_count: int | None = None
+    normalization_mode: str | None = None
 
 
 class TimelineResponse(BaseModel):

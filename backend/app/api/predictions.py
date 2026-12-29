@@ -26,6 +26,7 @@ from backend.app.services.thermal_service import (
     evaluate_physics_audit,
     evaluate_thermal_alerts,
     get_model_benchmarks,
+    get_model_info_metadata,
     get_regional_temperatures,
     get_sensor_dataset,
     predict_point_temperature,
@@ -39,13 +40,19 @@ router = APIRouter(prefix="/api/v1", tags=["predictions"])
 @router.post("/predict", response_model=PredictionResponse)
 def predict_temperature(payload: PredictionRequest) -> PredictionResponse:
     """Predict turbine blade temperature at coordinate (x, y, z) and time t."""
-    temp_k = predict_point_temperature(payload.x, payload.y, payload.z, payload.t)
+    try:
+        temp_k = predict_point_temperature(
+            payload.x, payload.y, payload.z, payload.t, model=payload.model
+        )
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     return PredictionResponse(
         x=payload.x,
         y=payload.y,
         z=payload.z,
         t=payload.t,
         temperature=temp_k,
+        mode="pinn-checkpoint" if payload.model == "pinn" else "mock-baseline",
     )
 
 
@@ -65,16 +72,11 @@ def simulate_snapshot(
 
 
 @router.get("/model-info", response_model=ModelInfoResponse)
-def get_model_info() -> ModelInfoResponse:
-    """Return active model status and validation metadata for the dashboard."""
-    return ModelInfoResponse(
-        model_name="AeroTwin-PINN (Mock Placeholder)",
-        status="ready",
-        mode="mock-baseline",
-        supported_time_range=[0.0, MAX_SIMULATION_TIME],
-        accuracy_r2=None,
-        mse=None,
-    )
+def get_model_info(
+    model: Literal["baseline", "pinn"] = Query("baseline"),
+) -> ModelInfoResponse:
+    """Return active model status, checkpoint metadata, and validation summary."""
+    return ModelInfoResponse(**get_model_info_metadata(model=model))
 
 
 @router.get("/simulate-timeline", response_model=TimelineResponse)
@@ -124,9 +126,10 @@ def get_thermal_alerts(
 def get_turbine_regions(
     t: float = Query(0.0, ge=0.0, le=MAX_SIMULATION_TIME),
     unit: Literal["C", "K"] = Query("C"),
+    model: Literal["baseline", "pinn"] = Query("baseline"),
 ) -> RegionsResponse:
     """Return temperatures for the 6 turbine regions shown in the 3D UI."""
-    data = get_regional_temperatures(t=t, unit=unit)
+    data = get_regional_temperatures(t=t, unit=unit, model=model)
     return RegionsResponse(**data)
 
 
@@ -180,6 +183,7 @@ def get_sensor_evaluation(
         le=100,
         description="Number of sensor points from Data/sensor_data.csv to evaluate (3 to 100)",
     ),
+    model: Literal["baseline", "pinn"] = Query("baseline"),
 ) -> EvaluationResponse:
-    """Compare active temperature predictions against observed sensor readings."""
-    return EvaluationResponse(**evaluate_against_sensors(limit=limit))
+    """Compare active or trained PINN predictions against observed sensor readings."""
+    return EvaluationResponse(**evaluate_against_sensors(limit=limit, model=model))
