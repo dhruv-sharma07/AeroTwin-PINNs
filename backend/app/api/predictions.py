@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException, Query
 
 from backend.app.schemas.prediction import (
     BenchmarkResponse,
+    EvaluationResponse,
     InverseRequest,
     InverseResponse,
     ModelInfoResponse,
@@ -21,6 +22,7 @@ from backend.app.schemas.prediction import (
 from backend.app.services.thermal_service import (
     MAX_SIMULATION_TIME,
     estimate_thermal_conductivity,
+    evaluate_against_sensors,
     evaluate_physics_audit,
     evaluate_thermal_alerts,
     get_model_benchmarks,
@@ -168,3 +170,16 @@ def get_physics_audit(
 ) -> PhysicsAuditResponse:
     """Evaluate 3D transient heat-equation PDE residuals across sampled blade points."""
     return PhysicsAuditResponse(**evaluate_physics_audit(t=t, num_points=num_points))
+
+
+@router.get("/evaluate", response_model=EvaluationResponse)
+def get_sensor_evaluation(
+    limit: int = Query(
+        100,
+        ge=3,
+        le=100,
+        description="Number of sensor points from Data/sensor_data.csv to evaluate (3 to 100)",
+    ),
+) -> EvaluationResponse:
+    """Compare active temperature predictions against observed sensor readings."""
+    return EvaluationResponse(**evaluate_against_sensors(limit=limit))

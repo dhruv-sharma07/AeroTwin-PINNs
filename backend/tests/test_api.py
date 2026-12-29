@@ -212,3 +212,21 @@ def test_physics_audit_returns_pde_residuals() -> None:
 def test_physics_audit_rejects_invalid_points() -> None:
     response = client.get("/api/v1/physics-audit?num_points=2")
     assert response.status_code == 422
+
+
+def test_evaluate_returns_sensor_error_metrics() -> None:
+    response = client.get("/api/v1/evaluate?limit=25")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["source"] == "Data/sensor_data.csv"
+    assert body["sample_count"] == 25
+    assert body["mae_c"] >= 0.0
+    assert body["rmse_c"] >= body["mae_c"]
+    assert body["max_abs_error_c"] >= body["rmse_c"]
+    assert "Model/aerotwin_trained.pth" in body["available_checkpoints"]
+    assert len(body["sample_comparisons"]) == 5
+
+
+def test_evaluate_rejects_invalid_limit() -> None:
+    response = client.get("/api/v1/evaluate?limit=1")
+    assert response.status_code == 422

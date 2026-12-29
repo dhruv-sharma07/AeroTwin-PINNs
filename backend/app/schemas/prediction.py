@@ -171,3 +171,27 @@ class PhysicsAuditResponse(BaseModel):
     mode: str
     is_placeholder: bool
     note: str
+
+
+class SensorComparisonSample(BaseModel):
+    x: float
+    y: float
+    z: float
+    t: float
+    observed_c: float
+    predicted_c: float
+    abs_error_c: float
+
+
+class EvaluationResponse(BaseModel):
+    source: str
+    sample_count: int
+    mae_c: float
+    rmse_c: float
+    max_abs_error_c: float
+    mean_observed_c: float
+    mean_predicted_c: float
+    available_checkpoints: list[str]
+    sample_comparisons: list[SensorComparisonSample]
+    mode: str
+    note: str

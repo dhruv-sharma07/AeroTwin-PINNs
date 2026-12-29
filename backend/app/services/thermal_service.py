@@ -173,8 +173,23 @@ DEFAULT_CONDUCTIVITY_TABLE: list[list[float]] = [
 ]
 
 
+def _repo_root() -> Path:
+    return Path(__file__).resolve().parents[3]
+
+
 def _data_dir() -> Path:
-    return Path(__file__).resolve().parents[3] / "Data"
+    return _repo_root() / "Data"
+
+
+def _discover_model_checkpoints() -> list[str]:
+    model_dir = _repo_root() / "Model"
+    if not model_dir.exists():
+        return []
+    return sorted(
+        p.relative_to(_repo_root()).as_posix()
+        for p in model_dir.rglob("*")
+        if p.is_file() and p.suffix in {".pth", ".pt"}
+    )
 
 
 def _read_material_json() -> dict | None:
@@ -408,4 +423,58 @@ def evaluate_physics_audit(t: float = 10.0, num_points: int = 30) -> dict:
         "mode": "baseline-pde-audit",
         "is_placeholder": True,
         "note": "Evaluates 3D heat-equation PDE residuals across blade points using Validation/residuals.py and Data/material.json.",
+    }
+
+
+def evaluate_against_sensors(limit: int = 100) -> dict:
+    """Compare active predictions against observed sensor readings and list model checkpoints."""
+    source, rows = _read_sensor_rows()
+    selected = rows[:limit]
+
+    errors: list[float] = []
+    abs_errors: list[float] = []
+    observed_temps: list[float] = []
+    predicted_temps: list[float] = []
+    comparisons: list[dict] = []
+
+    for row in selected:
+        obs_c = row["temperature_c"]
+        pred_c = kelvin_to_celsius(
+            _raw_point_temperature(row["x"], row["y"], row["z"], row["t"])
+        )
+        err = pred_c - obs_c
+        abs_err = round(abs(err), 3)
+        errors.append(err)
+        abs_errors.append(abs(err))
+        observed_temps.append(obs_c)
+        predicted_temps.append(pred_c)
+        if len(comparisons) < 5:
+            comparisons.append(
+                {
+                    "x": row["x"],
+                    "y": row["y"],
+                    "z": row["z"],
+                    "t": row["t"],
+                    "observed_c": obs_c,
+                    "predicted_c": pred_c,
+                    "abs_error_c": abs_err,
+                }
+            )
+
+    count = len(selected)
+    mae_c = sum(abs_errors) / count
+    rmse_c = math.sqrt(sum(e * e for e in errors) / count)
+
+    return {
+        "source": source,
+        "sample_count": count,
+        "mae_c": round(mae_c, 3),
+        "rmse_c": round(rmse_c, 3),
+        "max_abs_error_c": round(max(abs_errors), 3),
+        "mean_observed_c": round(sum(observed_temps) / count, 3),
+        "mean_predicted_c": round(sum(predicted_temps) / count, 3),
+        "available_checkpoints": _discover_model_checkpoints(),
+        "sample_comparisons": comparisons,
+        "mode": "mock-baseline",
+        "note": "Baseline predictions compared against Data/sensor_data.csv; will track real PINN error once Model checkpoints are wired.",
     }
