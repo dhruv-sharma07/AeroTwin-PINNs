@@ -91,21 +91,27 @@ class LoadedPINNModel:
             vec = next_vec
         return vec[0]
 
-    def predict_celsius(self, x: float, y: float, z: float, t: float) -> float:
-        """Return predicted turbine temperature in degrees Celsius."""
+    def predict_raw_celsius(self, x: float, y: float, z: float, t: float) -> float:
+        """Return unrounded predicted turbine temperature in degrees Celsius."""
         raw_out = self._raw_forward(x, y, z, t)
         if self.normalization is not None:
-            temp_c = (
+            return (
                 raw_out * float(self.normalization["temperature_std"])
                 + float(self.normalization["temperature_mean"])
             )
-        else:
-            temp_c = raw_out * DEFAULT_TEMP_STD_C + DEFAULT_TEMP_MEAN_C
-        return round(temp_c, 3)
+        return raw_out * DEFAULT_TEMP_STD_C + DEFAULT_TEMP_MEAN_C
+
+    def predict_raw_kelvin(self, x: float, y: float, z: float, t: float) -> float:
+        """Return unrounded predicted turbine temperature in Kelvin."""
+        return self.predict_raw_celsius(x, y, z, t) + 273.15
+
+    def predict_celsius(self, x: float, y: float, z: float, t: float) -> float:
+        """Return predicted turbine temperature in degrees Celsius."""
+        return round(self.predict_raw_celsius(x, y, z, t), 3)
 
     def predict_kelvin(self, x: float, y: float, z: float, t: float) -> float:
         """Return predicted turbine temperature in Kelvin."""
-        return round(self.predict_celsius(x, y, z, t) + 273.15, 3)
+        return round(self.predict_raw_kelvin(x, y, z, t), 3)
 
 
 def _extract_linear_layers(

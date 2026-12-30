@@ -65,9 +65,10 @@ def simulate_snapshot(
         description=f"Simulation time in seconds (0 to {int(MAX_SIMULATION_TIME)})",
     ),
     num_points: int = Query(30, ge=5, le=500, description="Number of blade sample points"),
+    model: Literal["baseline", "pinn"] = Query("baseline"),
 ) -> SimulationResponse:
     """Return a temperature distribution snapshot across sample turbine points at time t."""
-    snapshot = simulate_turbine_snapshot(t=t, num_points=num_points)
+    snapshot = simulate_turbine_snapshot(t=t, num_points=num_points, model=model)
     return SimulationResponse(**snapshot)
 
 
@@ -89,9 +90,10 @@ def get_simulation_timeline(
         le=MAX_SIMULATION_TIME,
         description="End timestamp in seconds (up to 60s)",
     ),
+    model: Literal["baseline", "pinn"] = Query("baseline"),
 ) -> TimelineResponse:
     """Return cached time-series snapshots across 0s..t_end for frontend slider playback."""
-    timeline = simulate_timeline(steps=steps, num_points=num_points, t_end=t_end)
+    timeline = simulate_timeline(steps=steps, num_points=num_points, t_end=t_end, model=model)
     return TimelineResponse(**timeline)
 
 
@@ -106,6 +108,7 @@ def get_thermal_alerts(
     num_points: int = Query(30, ge=5, le=500, description="Number of blade sample points"),
     warning_threshold: float = Query(600.0, ge=300.0, description="Warning temperature in Kelvin"),
     critical_threshold: float = Query(680.0, ge=300.0, description="Critical temperature in Kelvin"),
+    model: Literal["baseline", "pinn"] = Query("baseline"),
 ) -> ThermalAlertResponse:
     """Detect the hottest blade coordinate at time t and classify thermal alert severity."""
     if critical_threshold <= warning_threshold:
@@ -118,6 +121,7 @@ def get_thermal_alerts(
         num_points=num_points,
         warning_threshold=warning_threshold,
         critical_threshold=critical_threshold,
+        model=model,
     )
     return ThermalAlertResponse(**alert)
 
@@ -136,9 +140,10 @@ def get_turbine_regions(
 @router.get("/benchmarks", response_model=BenchmarkResponse)
 def get_benchmarks(
     num_points: int = Query(100, ge=10, le=1000, description="Number of blade points to time"),
+    model: Literal["baseline", "pinn"] = Query("baseline"),
 ) -> BenchmarkResponse:
     """Return live backend inference timing, material metadata, and validation status."""
-    return BenchmarkResponse(**get_model_benchmarks(num_points=num_points))
+    return BenchmarkResponse(**get_model_benchmarks(num_points=num_points, model=model))
 
 
 @router.post("/inverse", response_model=InverseResponse)
@@ -170,9 +175,10 @@ def get_physics_audit(
         description=f"Simulation time in seconds (0 to {int(MAX_SIMULATION_TIME)})",
     ),
     num_points: int = Query(30, ge=5, le=200, description="Number of blade points to audit"),
+    model: Literal["baseline", "pinn"] = Query("baseline"),
 ) -> PhysicsAuditResponse:
     """Evaluate 3D transient heat-equation PDE residuals across sampled blade points."""
-    return PhysicsAuditResponse(**evaluate_physics_audit(t=t, num_points=num_points))
+    return PhysicsAuditResponse(**evaluate_physics_audit(t=t, num_points=num_points, model=model))
 
 
 @router.get("/evaluate", response_model=EvaluationResponse)

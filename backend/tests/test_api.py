@@ -265,3 +265,47 @@ def test_evaluate_pinn_beats_baseline_on_sensor_data() -> None:
     assert base["mode"] == "mock-baseline"
     assert pinn["mode"] == "pinn-checkpoint"
     assert pinn["mae_c"] < base["mae_c"]
+
+
+def test_simulate_and_timeline_pinn_mode() -> None:
+    snap = client.get("/api/v1/simulate?t=10.0&num_points=10&model=pinn")
+    assert snap.status_code == 200
+    snap_body = snap.json()
+    assert snap_body["mode"] == "pinn-checkpoint"
+    assert len(snap_body["points"]) == 10
+    assert snap_body["min_temp"] <= snap_body["avg_temp"] <= snap_body["max_temp"]
+
+    tl = client.get("/api/v1/simulate-timeline?steps=5&num_points=10&model=pinn")
+    assert tl.status_code == 200
+    tl_body = tl.json()
+    assert len(tl_body["frames"]) == 5
+    assert all(frame["mode"] == "pinn-checkpoint" for frame in tl_body["frames"])
+
+
+def test_alerts_pinn_mode() -> None:
+    response = client.get("/api/v1/alerts?t=10.0&num_points=15&model=pinn")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["unit"] == "K"
+    assert body["max_temp"] >= 700.0
+    assert body["status"] == "CRITICAL"
+
+
+def test_benchmarks_and_physics_audit_pinn_mode() -> None:
+    bench = client.get("/api/v1/benchmarks?num_points=25&model=pinn")
+    assert bench.status_code == 200
+    bench_body = bench.json()
+    assert bench_body["mode"] == "pinn-checkpoint"
+    assert bench_body["is_placeholder"] is False
+    assert bench_body["validation_status"] == "checkpoint_evaluated_on_sensors"
+    assert bench_body["mse"] is not None and bench_body["mse"] > 0.0
+
+    base_audit = client.get("/api/v1/physics-audit?t=10.0&num_points=15&model=baseline").json()
+    audit = client.get("/api/v1/physics-audit?t=10.0&num_points=15&model=pinn")
+    assert audit.status_code == 200
+    audit_body = audit.json()
+    assert audit_body["mode"] == "pinn-pde-audit"
+    assert audit_body["is_placeholder"] is False
+    assert audit_body["mean_abs_residual"] >= 0.0
+    assert audit_body["max_abs_residual"] >= audit_body["rms_residual"]
+    assert audit_body["mean_abs_residual"] < base_audit["mean_abs_residual"]
