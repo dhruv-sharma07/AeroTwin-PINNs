@@ -65,8 +65,8 @@ Pass `?model=pinn` to inspect `Model/aerotwin_trained.pth` (`12865` parameters, 
 ---
 
 ## 4. Turbine Temperature Snapshot at Time `t`
-* **`GET /api/v1/simulate?t=25.0&num_points=30`**
-* **Query Params:** `t` (`0.0` to `60.0`), `num_points` (`5` to `500`)
+* **`GET /api/v1/simulate?t=25.0&num_points=30&model=baseline|pinn`**
+* **Query Params:** `t` (`0.0` to `60.0`), `num_points` (`5` to `500`), `model` (`baseline` or `pinn`)
 * **Response (`200 OK`):**
 ```json
 {
@@ -85,8 +85,8 @@ Pass `?model=pinn` to inspect `Model/aerotwin_trained.pth` (`12865` parameters, 
 ---
 
 ## 5. Cached Time-Series Playback (`0s` to `60s`)
-* **`GET /api/v1/simulate-timeline?steps=13&num_points=30&t_end=60.0`**
-* **Query Params:** `steps` (`2` to `61`), `num_points` (`5` to `500`), `t_end` (`>0.0` up to `60.0`)
+* **`GET /api/v1/simulate-timeline?steps=13&num_points=30&t_end=60.0&model=baseline|pinn`**
+* **Query Params:** `steps` (`2` to `61`), `num_points` (`5` to `500`), `t_end` (`>0.0` up to `60.0`), `model` (`baseline` or `pinn`)
 * **Response (`200 OK`):**
 ```json
 {
@@ -110,7 +110,7 @@ Pass `?model=pinn` to inspect `Model/aerotwin_trained.pth` (`12865` parameters, 
 ---
 
 ## 6. Thermal Hotspot & Overheat Alerts
-* **`GET /api/v1/alerts?t=60.0&num_points=30&warning_threshold=600&critical_threshold=680`**
+* **`GET /api/v1/alerts?t=60.0&num_points=30&warning_threshold=600&critical_threshold=680&model=baseline|pinn`**
 * **Response (`200 OK`):**
 ```json
 {
@@ -135,7 +135,7 @@ Pass `?model=pinn` to inspect `Model/aerotwin_trained.pth` (`12865` parameters, 
 ---
 
 ## 8. 6-Region Turbine Temperatures (for 3D Heatmap)
-* **`GET /api/v1/regions?t=12.5&unit=C`** (`unit` supports `C` or `K`)
+* **`GET /api/v1/regions?t=12.5&unit=C&model=baseline|pinn`** (`unit` supports `C` or `K`)
 * **Response (`200 OK`):**
 ```json
 {
@@ -156,7 +156,7 @@ Pass `?model=pinn` to inspect `Model/aerotwin_trained.pth` (`12865` parameters, 
 ---
 
 ## 9. Inference Timing & Material Benchmarks
-* **`GET /api/v1/benchmarks?num_points=100`** (`num_points` between `10` and `1000`)
+* **`GET /api/v1/benchmarks?num_points=100&model=baseline|pinn`** (`num_points` between `10` and `1000`)
 * **Response (`200 OK`):**
 ```json
 {
@@ -232,7 +232,7 @@ Pass `?model=pinn` to inspect `Model/aerotwin_trained.pth` (`12865` parameters, 
 ---
 
 ## 12. Physics Heat-Equation Residual Audit
-* **`GET /api/v1/physics-audit?t=10.0&num_points=30`** (`t` in `0.0`–`60.0`, `num_points` in `5`–`200`)
+* **`GET /api/v1/physics-audit?t=10.0&num_points=30&model=baseline|pinn`** (`t` in `0.0`–`60.0`, `num_points` in `5`–`200`)
 * **Response (`200 OK`):**
 ```json
 {

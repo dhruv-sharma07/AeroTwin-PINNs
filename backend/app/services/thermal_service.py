@@ -43,7 +43,7 @@ def _model_mode_label(model: ModelSelector) -> str:
     return "pinn-checkpoint" if model == "pinn" else "mock-baseline"
 
 
-def _predict_temperature_c(
+def _raw_temperature_k(
     x: float,
     y: float,
     z: float,
@@ -51,8 +51,18 @@ def _predict_temperature_c(
     model: ModelSelector = "baseline",
 ) -> float:
     if model == "pinn":
-        return get_loaded_pinn_model().predict_celsius(x, y, z, t)
-    return kelvin_to_celsius(_raw_point_temperature(x, y, z, t))
+        return get_loaded_pinn_model().predict_raw_kelvin(x, y, z, t)
+    return _raw_point_temperature(x, y, z, t)
+
+
+def _predict_temperature_c(
+    x: float,
+    y: float,
+    z: float,
+    t: float,
+    model: ModelSelector = "baseline",
+) -> float:
+    return kelvin_to_celsius(_raw_temperature_k(x, y, z, t, model=model))
 
 
 def predict_point_temperature(
@@ -63,9 +73,7 @@ def predict_point_temperature(
     model: ModelSelector = "baseline",
 ) -> float:
     """Compute temperature (in Kelvin) for coordinate (x, y, z) at time t."""
-    if model == "pinn":
-        return get_loaded_pinn_model().predict_kelvin(x, y, z, t)
-    return round(_raw_point_temperature(x, y, z, t), 3)
+    return round(_raw_temperature_k(x, y, z, t, model=model), 3)
 
 
 def generate_blade_grid(num_points: int) -> list[tuple[float, float, float]]:
@@ -81,20 +89,24 @@ def generate_blade_grid(num_points: int) -> list[tuple[float, float, float]]:
     return points
 
 
-def simulate_turbine_snapshot(t: float, num_points: int) -> dict:
+def simulate_turbine_snapshot(
+    t: float,
+    num_points: int,
+    model: ModelSelector = "baseline",
+) -> dict:
     """Build a full temperature distribution snapshot across sample turbine points at time t."""
     coords = generate_blade_grid(num_points)
     samples = []
     temps = []
     for x, y, z in coords:
-        temp = predict_point_temperature(x, y, z, t)
+        temp = predict_point_temperature(x, y, z, t, model=model)
         temps.append(temp)
         samples.append({"x": x, "y": y, "z": z, "temperature": temp})
 
     return {
         "t": t,
         "unit": "K",
-        "mode": "mock-baseline",
+        "mode": _model_mode_label(model),
         "min_temp": min(temps),
         "max_temp": max(temps),
         "avg_temp": round(sum(temps) / len(temps), 3),
@@ -103,12 +115,18 @@ def simulate_turbine_snapshot(t: float, num_points: int) -> dict:
 
 
 @lru_cache(maxsize=16)
-def _cached_timeline_frames(steps: int, num_points: int, t_end: float) -> tuple[dict, ...]:
+def _cached_timeline_frames(
+    steps: int,
+    num_points: int,
+    t_end: float,
+    model: ModelSelector = "baseline",
+) -> tuple[dict, ...]:
     """Cache evenly spaced simulation snapshots over the 0s..t_end window."""
     return tuple(
         simulate_turbine_snapshot(
             t=round(t_end * idx / (steps - 1), 3),
             num_points=num_points,
+            model=model,
         )
         for idx in range(steps)
     )
@@ -118,11 +136,12 @@ def simulate_timeline(
     steps: int = 13,
     num_points: int = 30,
     t_end: float = MAX_SIMULATION_TIME,
+    model: ModelSelector = "baseline",
 ) -> dict:
     """Return cached snapshots across t=0s..t_end for smooth frontend time-slider playback."""
     if steps < 2:
         raise ValueError("steps must be at least 2")
-    frames = list(_cached_timeline_frames(steps, num_points, t_end))
+    frames = list(_cached_timeline_frames(steps, num_points, t_end, model))
     return {
         "steps": steps,
         "t_start": 0.0,
@@ -149,9 +168,10 @@ def evaluate_thermal_alerts(
     num_points: int = 30,
     warning_threshold: float = 600.0,
     critical_threshold: float = 680.0,
+    model: ModelSelector = "baseline",
 ) -> dict:
     """Locate the hottest blade coordinate at time t and generate an alert summary."""
-    snapshot = simulate_turbine_snapshot(t=t, num_points=num_points)
+    snapshot = simulate_turbine_snapshot(t=t, num_points=num_points, model=model)
     hotspot = max(snapshot["points"], key=lambda pt: pt["temperature"])
     max_temp = snapshot["max_temp"]
     status = classify_thermal_status(
@@ -359,10 +379,28 @@ def estimate_thermal_conductivity(samples: list[dict]) -> dict:
     }
 
 
-def get_model_benchmarks(num_points: int = 100) -> dict:
+def get_model_benchmarks(
+    num_points: int = 100,
+    model: ModelSelector = "baseline",
+) -> dict:
     start = time.perf_counter()
-    simulate_turbine_snapshot(t=10.0, num_points=num_points)
+    simulate_turbine_snapshot(t=10.0, num_points=num_points, model=model)
     elapsed_ms = round((time.perf_counter() - start) * 1000, 3)
+
+    if model == "pinn":
+        sensor_eval = evaluate_against_sensors(limit=100, model="pinn")
+        return {
+            "model_architecture": "AeroTwinPINN (4 -> 64x4 Tanh -> 1)",
+            "mode": "pinn-checkpoint",
+            "validation_status": "checkpoint_evaluated_on_sensors",
+            "is_placeholder": False,
+            "sample_points": num_points,
+            "inference_ms": elapsed_ms,
+            "accuracy_r2": None,
+            "mse": round(sensor_eval["rmse_c"] ** 2, 3),
+            "material": load_material_summary(),
+            "note": f"Measured trained PINN checkpoint inference latency across {num_points} blade points; sensor MAE {sensor_eval['mae_c']} C.",
+        }
 
     return {
         "model_architecture": "AeroTwinPINN (4 -> 64x4 Tanh -> 1)",
@@ -374,7 +412,7 @@ def get_model_benchmarks(num_points: int = 100) -> dict:
         "accuracy_r2": None,
         "mse": None,
         "material": load_material_summary(),
-        "note": "Measured backend inference latency for sample points; full PINN vs CFD metrics will be added after validation.",
+        "note": "Measured backend inference latency for sample points; pass model=pinn to benchmark saved weights.",
     }
 
 
@@ -431,22 +469,23 @@ def _finite_diff_derivatives(
     y: float,
     z: float,
     t: float,
+    model: ModelSelector = "baseline",
     eps: float = 1e-3,
     dt: float = 1e-3,
 ) -> dict[str, float]:
     """Compute central finite-difference spatial and time derivatives at (x, y, z, t)."""
-    center = _raw_point_temperature(x, y, z, t)
-    dT_dx = (_raw_point_temperature(x + eps, y, z, t) - _raw_point_temperature(x - eps, y, z, t)) / (2.0 * eps)
-    dT_dy = (_raw_point_temperature(x, y + eps, z, t) - _raw_point_temperature(x, y - eps, z, t)) / (2.0 * eps)
-    dT_dz = (_raw_point_temperature(x, y, z + eps, t) - _raw_point_temperature(x, y, z - eps, t)) / (2.0 * eps)
+    center = _raw_temperature_k(x, y, z, t, model=model)
+    dT_dx = (_raw_temperature_k(x + eps, y, z, t, model=model) - _raw_temperature_k(x - eps, y, z, t, model=model)) / (2.0 * eps)
+    dT_dy = (_raw_temperature_k(x, y + eps, z, t, model=model) - _raw_temperature_k(x, y - eps, z, t, model=model)) / (2.0 * eps)
+    dT_dz = (_raw_temperature_k(x, y, z + eps, t, model=model) - _raw_temperature_k(x, y, z - eps, t, model=model)) / (2.0 * eps)
 
-    d2T_dx2 = (_raw_point_temperature(x + eps, y, z, t) - 2.0 * center + _raw_point_temperature(x - eps, y, z, t)) / (eps * eps)
-    d2T_dy2 = (_raw_point_temperature(x, y + eps, z, t) - 2.0 * center + _raw_point_temperature(x, y - eps, z, t)) / (eps * eps)
-    d2T_dz2 = (_raw_point_temperature(x, y, z + eps, t) - 2.0 * center + _raw_point_temperature(x, y, z - eps, t)) / (eps * eps)
+    d2T_dx2 = (_raw_temperature_k(x + eps, y, z, t, model=model) - 2.0 * center + _raw_temperature_k(x - eps, y, z, t, model=model)) / (eps * eps)
+    d2T_dy2 = (_raw_temperature_k(x, y + eps, z, t, model=model) - 2.0 * center + _raw_temperature_k(x, y - eps, z, t, model=model)) / (eps * eps)
+    d2T_dz2 = (_raw_temperature_k(x, y, z + eps, t, model=model) - 2.0 * center + _raw_temperature_k(x, y, z - eps, t, model=model)) / (eps * eps)
 
     t_prev = max(0.0, t - dt)
     t_next = t + dt
-    dT_dt = (_raw_point_temperature(x, y, z, t_next) - _raw_point_temperature(x, y, z, t_prev)) / (t_next - t_prev)
+    dT_dt = (_raw_temperature_k(x, y, z, t_next, model=model) - _raw_temperature_k(x, y, z, t_prev, model=model)) / (t_next - t_prev)
 
     return {
         "dT_dt": dT_dt,
@@ -459,7 +498,11 @@ def _finite_diff_derivatives(
     }
 
 
-def evaluate_physics_audit(t: float = 10.0, num_points: int = 30) -> dict:
+def evaluate_physics_audit(
+    t: float = 10.0,
+    num_points: int = 30,
+    model: ModelSelector = "baseline",
+) -> dict:
     """Evaluate 3D transient heat-equation residuals across sampled blade points."""
     mat = _load_material_physics()
     coords = generate_blade_grid(num_points)
@@ -467,9 +510,9 @@ def evaluate_physics_audit(t: float = 10.0, num_points: int = 30) -> dict:
     conductivities: list[float] = []
 
     for x, y, z in coords:
-        temp_c = _raw_point_temperature(x, y, z, t) - 273.15
+        temp_c = _raw_temperature_k(x, y, z, t, model=model) - 273.15
         k, dk_dt = _conductivity_and_slope(temp_c, mat["table"])
-        derivs = _finite_diff_derivatives(x, y, z, t)
+        derivs = _finite_diff_derivatives(x, y, z, t, model=model)
         res = calculate_heat_residual(
             dT_dt=derivs["dT_dt"],
             dT_dx=derivs["dT_dx"],
@@ -490,6 +533,7 @@ def evaluate_physics_audit(t: float = 10.0, num_points: int = 30) -> dict:
     mean_abs = sum(abs(r) for r in residuals) / len(residuals)
     rms = math.sqrt(sum(r * r for r in residuals) / len(residuals))
     max_abs = max(abs(r) for r in residuals)
+    is_pinn = model == "pinn"
 
     return {
         "t": t,
@@ -500,9 +544,13 @@ def evaluate_physics_audit(t: float = 10.0, num_points: int = 30) -> dict:
         "max_abs_residual": round(max_abs, 4),
         "avg_conductivity_w_mk": round(sum(conductivities) / len(conductivities), 3),
         "pde_equation": "rho * cp * dT/dt - k(T) * Laplacian(T) - (dk/dT) * |grad(T)|^2 - Q = 0",
-        "mode": "baseline-pde-audit",
-        "is_placeholder": True,
-        "note": "Evaluates 3D heat-equation PDE residuals across blade points using Validation/residuals.py and Data/material.json.",
+        "mode": "pinn-pde-audit" if is_pinn else "baseline-pde-audit",
+        "is_placeholder": not is_pinn,
+        "note": (
+            "Evaluates 3D heat-equation PDE residuals across blade points using the trained AeroTwinPINN checkpoint."
+            if is_pinn
+            else "Evaluates 3D heat-equation PDE residuals across blade points using Validation/residuals.py and Data/material.json."
+        ),
     }
 
 
