@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from 'react'
 import './App.css'
 import TurbineScene from './components/TurbineScene'
@@ -51,7 +52,6 @@ function App() {
   const [timelineFrames, setTimelineFrames] = useState([])
   const [timelineError, setTimelineError] = useState('')
 
-  // Use the backend timeline duration when its frames are available.
   const activeSimulationDuration =
     timelineFrames.length > 0
       ? TIMELINE_DURATION
@@ -155,15 +155,6 @@ function App() {
 
     return () => controller.abort()
   }, [backendConnected])
-
-  // Keep playback within the 10-second window when timeline data arrives.
-  useEffect(() => {
-    if (timelineFrames.length > 0) {
-      setSimulationTime((currentTime) =>
-        Math.min(currentTime, TIMELINE_DURATION)
-      )
-    }
-  }, [timelineFrames.length])
 
   // Query live regional temperatures and safety alerts.
   const queryTime = Math.round(simulationTime * 2) / 2
