@@ -48,7 +48,6 @@ function App() {
   const [loadingInverse, setLoadingInverse] = useState(false)
   const [inverseError, setInverseError] = useState('')
 
-  // Week 3: Backend 10-second simulation timeline.
   const [timelineFrames, setTimelineFrames] = useState([])
   const [timelineError, setTimelineError] = useState('')
 
@@ -73,12 +72,10 @@ function App() {
     rangeMax
   )
 
-  // Interpolate backend frames for smooth temperature changes.
   const selectedTimelineFrame = isTimelineAvailable
     ? interpolateTimelineFrame(timelineFrames, simulationTime)
     : null
 
-  // Build regional readings from live backend output or fallback demo slider.
   const regionalTemperatures = isLiveMode
     ? [
         { name: 'Main Casing', value: liveRegions.main_casing },
@@ -97,7 +94,6 @@ function App() {
         { name: 'Central Shaft', value: clampTemperature(temperature - 8) },
       ]
 
-  // Check if FastAPI backend is reachable on startup.
   useEffect(() => {
     const controller = new AbortController()
 
@@ -124,7 +120,6 @@ function App() {
     return () => controller.abort()
   }, [])
 
-  // Fetch 11 frames covering the 0-10 second timeline.
   useEffect(() => {
     if (!backendConnected) {
       return
@@ -156,7 +151,6 @@ function App() {
     return () => controller.abort()
   }, [backendConnected])
 
-  // Query live regional temperatures and safety alerts.
   const queryTime = Math.round(simulationTime * 2) / 2
 
   useEffect(() => {
@@ -185,7 +179,6 @@ function App() {
     return () => controller.abort()
   }, [backendConnected, useLiveBackend, queryTime])
 
-  // Load observed sensor readings.
   useEffect(() => {
     if (!backendConnected) {
       return
@@ -228,7 +221,6 @@ function App() {
     }
   }
 
-  // Automatically advance playback within the active duration.
   useEffect(() => {
     if (!isPlaying || simulationTime >= activeSimulationDuration) {
       return
@@ -280,17 +272,22 @@ function App() {
     setTemperature(Number(event.target.value))
   }
 
-  const accuracyCardValue = benchmarks
-    ? benchmarks.accuracy_r2 !== null
-      ? `${(benchmarks.accuracy_r2 * 100).toFixed(1)}%`
-      : `${benchmarks.inference_ms} ms`
-    : '--'
+  // Week 4: Separate performance metrics to avoid confusing accuracy with latency.
+  const inferenceTimeValue =
+    benchmarks?.inference_ms != null
+      ? `${Number(benchmarks.inference_ms).toFixed(3)} ms`
+      : '--'
 
-  const accuracyCardNote = benchmarks
-    ? benchmarks.validation_status === 'pending_full_metrics'
-      ? `Live latency (${benchmarks.material.name})`
-      : 'PINN validation R²'
-    : 'Awaiting validation results'
+  const validationR2Value =
+    benchmarks?.accuracy_r2 != null
+      ? Number(benchmarks.accuracy_r2).toFixed(4)
+      : 'Pending'
+
+  const modelArchitectureValue =
+    benchmarks?.model_architecture ?? 'Loading...'
+
+  const modelStatusValue =
+    modelInfo?.status ?? 'Loading...'
 
   return (
     <div className="app-container">
@@ -388,7 +385,7 @@ function App() {
               <div className="metric-card">
                 <div className="metric-label">MODEL STATUS</div>
                 <div className="metric-value">
-                  {modelInfo ? modelInfo.status : 'Ready'}
+                  {modelStatusValue}
                 </div>
                 <div className="metric-description">
                   {modelInfo
@@ -398,33 +395,38 @@ function App() {
               </div>
 
               <div className="metric-card">
-                <div className="metric-label">SIMULATION TIME</div>
+                <div className="metric-label">INFERENCE TIME</div>
                 <div className="metric-value">
-                  {simulationTime.toFixed(1)} s
+                  {inferenceTimeValue}
                 </div>
                 <div className="metric-description">
-                  {simulationIsPlaying
-                    ? 'Simulation running'
-                    : 'Simulation paused'}
+                  Backend inference latency
                 </div>
               </div>
 
               <div className="metric-card">
-                <div className="metric-label">TEMPERATURE</div>
+                <div className="metric-label">VALIDATION R²</div>
                 <div className="metric-value">
-                  {displayTemp} °C
+                  {validationR2Value}
                 </div>
                 <div className="metric-description">
-                  {isLiveMode && alertInfo
-                    ? `Alert: ${alertInfo.status}`
-                    : 'Demo temperature'}
+                  {benchmarks?.validation_status === 'pending_full_metrics'
+                    ? 'Full model validation pending'
+                    : 'PINN validation coefficient'}
                 </div>
               </div>
 
               <div className="metric-card">
-                <div className="metric-label">MODEL ACCURACY</div>
-                <div className="metric-value">{accuracyCardValue}</div>
-                <div className="metric-description">{accuracyCardNote}</div>
+                <div className="metric-label">MODEL ARCHITECTURE</div>
+                <div
+                  className="metric-value"
+                  style={{ fontSize: '17px', lineHeight: '1.5', wordBreak: 'break-word' }}
+                >
+                  {modelArchitectureValue}
+                </div>
+                <div className="metric-description">
+                  {benchmarks?.mode ?? 'Waiting for backend'}
+                </div>
               </div>
 
             </div>
