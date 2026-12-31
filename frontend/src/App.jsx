@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from 'react'
 import './App.css'
 import TurbineScene from './components/TurbineScene'
@@ -293,45 +292,6 @@ function App() {
     <div className="app-container">
       <div className="dashboard-layout">
 
-        {/* Sidebar */}
-        <aside className="sidebar">
-          <div className="brand">
-            AeroTwin<span>-PINNs</span>
-          </div>
-
-          <div className="brand-subtitle">
-            DIGITAL TWIN PLATFORM
-          </div>
-
-          <div className="nav-label">WORKSPACE</div>
-
-          <div className="nav-item active">
-            ◈ &nbsp; Dashboard
-          </div>
-
-          <div className="nav-item">
-            ◉ &nbsp; 3D Visualization
-          </div>
-
-          <div className="nav-item">
-            ◷ &nbsp; Simulation
-          </div>
-
-          <div className="nav-item">
-            ◫ &nbsp; Analytics
-          </div>
-
-          <div className="nav-label">PROJECT</div>
-
-          <div className="nav-item">
-            ◈ &nbsp; Model Information
-          </div>
-
-          <div className="nav-item">
-            ⚙ &nbsp; Settings
-          </div>
-        </aside>
-
         {/* Main Dashboard */}
         <main className="main-content">
 
@@ -432,6 +392,7 @@ function App() {
             </div>
           </section>
 
+
           {/* 3D Turbine Visualization */}
           <section className="visualization-panel">
             <h2 className="section-title">
@@ -475,6 +436,7 @@ function App() {
               </p>
             )}
           </section>
+
 
           {/* Temperature Analytics */}
           <section className="bottom-grid">
@@ -668,6 +630,7 @@ function App() {
 
           </section>
 
+
           {/* Simulation Controls & Inverse Sensor Panel */}
           <section className="bottom-grid">
             <div className="info-panel">
@@ -697,6 +660,8 @@ function App() {
               />
             </div>
           </section>
+
+
 
         </main>
       </div>
