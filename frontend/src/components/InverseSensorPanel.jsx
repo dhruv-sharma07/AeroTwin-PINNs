@@ -1,3 +1,4 @@
+
 function InverseSensorPanel({
   backendConnected,
   sensorsData,
@@ -8,69 +9,129 @@ function InverseSensorPanel({
   onSampleLimitChange,
   onRunInverse,
 }) {
-  const activeConductivity = inverseResult
-    ? inverseResult.estimated_conductivity_w_mk
-    : sensorsData?.estimated_conductivity_w_mk
+  const conductivity =
+    inverseResult?.estimated_conductivity_w_mk ??
+    sensorsData?.estimated_conductivity_w_mk
 
-  const avgTemp = inverseResult
-    ? inverseResult.avg_temperature_c
-    : sensorsData?.avg_temp_c
+  const avgTemp =
+    inverseResult?.avg_temperature_c ??
+    sensorsData?.avg_temp_c
+
+  const minTemp = sensorsData?.min_temp_c
+  const maxTemp = sensorsData?.max_temp_c
+
+  const sampleCount =
+    inverseResult?.sample_count ??
+    sensorsData?.returned_count
+
+  const validatedRange = inverseResult?.validated_range_c
+
+  const hasResult = inverseResult !== null
 
   return (
-    <div className="simulation-controls">
+    <div className="simulation-controls inverse-panel">
       <div className="simulation-header">
         <div>
-          <h3>Inverse Conductivity &amp; Sensors</h3>
+          <h3>Inverse Conductivity Estimation</h3>
           <p>
-            {sensorsData
-              ? `Source: ${sensorsData.source} (${sensorsData.returned_count}/${sensorsData.total_available} rows)`
-              : 'Connect FastAPI backend to load sensor observations'}
+            Estimate material thermal conductivity using sensor observations.
           </p>
         </div>
 
-        <span className={`simulation-status ${backendConnected ? 'running' : ''}`}>
+        <span
+          className={`simulation-status ${
+            backendConnected ? 'running' : ''
+          }`}
+        >
           {backendConnected ? 'Live Data' : 'Offline'}
         </span>
       </div>
 
-      <div className="simulation-time">
-        <span>Estimated Conductivity (Inconel 718)</span>
-        <strong>
-          {activeConductivity !== undefined ? `${activeConductivity} W/m·K` : '--'}
+      <div className="inverse-result-card">
+        <span className="inverse-result-label">
+          Estimated Thermal Conductivity
+        </span>
+
+        <strong className="inverse-result-value">
+          {conductivity != null
+            ? `${Number(conductivity).toFixed(3)} W/m·K`
+            : '--'}
         </strong>
+
+        <span className="inverse-material">
+          Material: {inverseResult?.material ?? 'Inconel 718'}
+        </span>
+
+        {hasResult && (
+          <span
+            className={`inverse-validation ${
+              inverseResult.within_validated_range
+                ? 'validation-success'
+                : 'validation-warning'
+            }`}
+          >
+            {inverseResult.within_validated_range
+              ? 'Within validated temperature range'
+              : 'Outside validated temperature range'}
+          </span>
+        )}
       </div>
 
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: '1fr 1fr',
-          gap: '10px',
-          fontSize: '12px',
-          color: '#cbd5e1',
-        }}
-      >
-        <div>
-          Avg Sensor Temp:{' '}
-          <strong>{avgTemp !== undefined ? `${avgTemp} °C` : '--'}</strong>
-        </div>
-        <div>
-          Temp Range:{' '}
+      <div className="inverse-stats-grid">
+        <div className="inverse-stat">
+          <span>Average Temperature</span>
           <strong>
-            {sensorsData
-              ? `${sensorsData.min_temp_c} – ${sensorsData.max_temp_c} °C`
+            {avgTemp != null
+              ? `${Number(avgTemp).toFixed(2)} °C`
+              : '--'}
+          </strong>
+        </div>
+
+        <div className="inverse-stat">
+          <span>Sensor Samples</span>
+          <strong>{sampleCount ?? '--'}</strong>
+        </div>
+
+        <div className="inverse-stat">
+          <span>Minimum Temperature</span>
+          <strong>
+            {minTemp != null
+              ? `${Number(minTemp).toFixed(2)} °C`
+              : '--'}
+          </strong>
+        </div>
+
+        <div className="inverse-stat">
+          <span>Maximum Temperature</span>
+          <strong>
+            {maxTemp != null
+              ? `${Number(maxTemp).toFixed(2)} °C`
               : '--'}
           </strong>
         </div>
       </div>
 
+      {validatedRange && (
+        <div className="inverse-range">
+          <span>Validated Temperature Range</span>
+          <strong>
+            {validatedRange[0]} – {validatedRange[1]} °C
+          </strong>
+        </div>
+      )}
+
       <div className="simulation-speed">
-        <label htmlFor="sensor-sample-limit">Sensor Sample Size</label>
+        <label htmlFor="sensor-sample-limit">
+          Sensor Sample Size
+        </label>
 
         <select
           id="sensor-sample-limit"
           value={sampleLimit}
-          onChange={(event) => onSampleLimitChange(Number(event.target.value))}
-          disabled={!backendConnected}
+          onChange={(event) =>
+            onSampleLimitChange(Number(event.target.value))
+          }
+          disabled={!backendConnected || loadingInverse}
         >
           <option value="10">10 samples</option>
           <option value="20">20 samples</option>
@@ -84,23 +145,48 @@ function InverseSensorPanel({
           type="button"
           className="simulation-button play-button"
           onClick={onRunInverse}
-          disabled={!backendConnected || !sensorsData || loadingInverse}
+          disabled={
+            !backendConnected ||
+            !sensorsData?.samples?.length ||
+            loadingInverse
+          }
         >
-          {loadingInverse ? 'Estimating...' : 'Run Inverse Estimate'}
+          {loadingInverse
+            ? 'Estimating...'
+            : 'Run Inverse Estimate'}
         </button>
       </div>
 
+      {loadingInverse && (
+        <p className="inverse-loading">
+          Processing sensor observations...
+        </p>
+      )}
+
       {errorMessage && (
-        <p style={{ margin: 0, color: '#fca5a5', fontSize: '12px' }}>
+        <p className="inverse-error">
           {errorMessage}
         </p>
       )}
 
-      {inverseResult && (
-        <p style={{ margin: 0, fontSize: '12px', color: '#94a3b8' }}>
-          {inverseResult.within_validated_range
-            ? `Validated within ${inverseResult.validated_range_c[0]}–${inverseResult.validated_range_c[1]} °C (${inverseResult.mode})`
-            : `Outside validated range (${inverseResult.mode})`}
+      {hasResult && (
+        <div className="inverse-mode">
+          <strong>Estimation Mode:</strong>{' '}
+          {inverseResult.mode}
+
+          {inverseResult.is_placeholder && (
+            <p>
+              This is a baseline table-interpolation estimate.
+              It is not yet a trained PINN inverse prediction.
+            </p>
+          )}
+        </div>
+      )}
+
+      {!hasResult && conductivity != null && (
+        <p className="inverse-initial-note">
+          Showing the baseline conductivity value supplied with the sensor data.
+          Run inverse estimation to obtain a new result.
         </p>
       )}
     </div>
