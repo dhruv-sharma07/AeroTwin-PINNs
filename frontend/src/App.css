@@ -427,51 +427,129 @@
 
 /* Responsive Layout */
 
-@media (max-width: 1000px) {
-  .metrics-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+/* Responsive Dashboard Layout */
+
+/* Smaller desktop and laptops */
+@media (max-width: 1200px) {
+  .main-content {
+    padding: 26px;
   }
 
-  .main-content {
-    padding: 24px;
+  .metrics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 15px;
+  }
+
+  .metric-card {
+    padding: 18px;
   }
 }
 
+/* Tablets and smaller laptops */
+@media (max-width: 900px) {
+  .main-content {
+    padding: 22px;
+  }
+
+  .bottom-grid {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+
+  .visualization-placeholder {
+    height: 320px;
+  }
+
+  .topbar {
+    align-items: flex-start;
+  }
+}
+
+/* Mobile devices */
 @media (max-width: 650px) {
   .main-content {
-    padding: 20px 15px;
+    padding: 18px 14px;
   }
 
   .metrics-grid,
   .bottom-grid {
     grid-template-columns: 1fr;
+    gap: 14px;
   }
 
   .topbar {
-    align-items: flex-start;
     flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+    margin-bottom: 25px;
+  }
+
+  .page-title {
+    font-size: 22px;
+  }
+
+  .page-subtitle {
+    font-size: 12px;
+    line-height: 1.6;
+  }
+
+  .metric-card {
+    padding: 18px;
+  }
+
+  .metric-value {
+    font-size: 24px;
+    overflow-wrap: anywhere;
+  }
+
+  .visualization-panel,
+  .info-panel {
+    padding: 16px;
   }
 
   .visualization-placeholder {
     height: 260px;
   }
-}
 
-@media (max-width: 600px) {
-  .simulation-actions {
-    gap: 7px;
+  .simulation-header {
+    align-items: flex-start;
+    flex-direction: column;
   }
 
-  .simulation-button {
-    padding: 8px 11px;
+  .simulation-speed {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .simulation-actions {
+    gap: 8px;
+  }
+}
+
+/* Very small mobile devices */
+@media (max-width: 400px) {
+  .main-content {
+    padding: 14px 10px;
+  }
+
+  .page-title {
+    font-size: 20px;
+  }
+
+  .metric-value {
+    font-size: 21px;
+  }
+
+  .visualization-placeholder {
+    height: 220px;
   }
 
   .inverse-result-value {
-    font-size: 25px;
+    font-size: 24px;
   }
 
-  .inverse-range {
-    align-items: flex-start;
-    flex-direction: column;
+  .inverse-stats-grid {
+    grid-template-columns: 1fr;
   }
 }
