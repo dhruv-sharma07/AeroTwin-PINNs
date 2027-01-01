@@ -187,6 +187,7 @@ def evaluate_thermal_alerts(
     return {
         "t": t,
         "unit": snapshot["unit"],
+        "mode": snapshot["mode"],
         "status": status,
         "max_temp": max_temp,
         "avg_temp": snapshot["avg_temp"],
@@ -614,4 +615,54 @@ def evaluate_against_sensors(
         "sample_comparisons": comparisons,
         "mode": mode_label,
         "note": note,
+    }
+
+
+def _percent_reduction(before: float, after: float) -> float:
+    if before <= 0:
+        return 0.0
+    return round(((before - after) / before) * 100.0, 2)
+
+
+def compare_baseline_vs_pinn(
+    sample_limit: int = 100,
+    t: float = 10.0,
+    num_points: int = 30,
+) -> dict:
+    """Compare baseline predictions against trained PINN weights across error, PDE residual, and latency."""
+    base_eval = evaluate_against_sensors(limit=sample_limit, model="baseline")
+    pinn_eval = evaluate_against_sensors(limit=sample_limit, model="pinn")
+    base_audit = evaluate_physics_audit(t=t, num_points=num_points, model="baseline")
+    pinn_audit = evaluate_physics_audit(t=t, num_points=num_points, model="pinn")
+    base_bench = get_model_benchmarks(num_points=num_points, model="baseline")
+    pinn_bench = get_model_benchmarks(num_points=num_points, model="pinn")
+    pinn_info = get_model_info_metadata(model="pinn")
+
+    return {
+        "active_checkpoint": pinn_info["checkpoint_path"],
+        "parameter_count": pinn_info["parameter_count"],
+        "normalization_mode": pinn_info["normalization_mode"],
+        "sensor_evaluation": {
+            "source": pinn_eval["source"],
+            "sample_count": pinn_eval["sample_count"],
+            "baseline_mae_c": base_eval["mae_c"],
+            "pinn_mae_c": pinn_eval["mae_c"],
+            "baseline_rmse_c": base_eval["rmse_c"],
+            "pinn_rmse_c": pinn_eval["rmse_c"],
+            "mae_reduction_pct": _percent_reduction(base_eval["mae_c"], pinn_eval["mae_c"]),
+        },
+        "physics_audit": {
+            "t": t,
+            "sample_points": num_points,
+            "baseline_mean_residual": base_audit["mean_abs_residual"],
+            "pinn_mean_residual": pinn_audit["mean_abs_residual"],
+            "residual_reduction_pct": _percent_reduction(
+                base_audit["mean_abs_residual"], pinn_audit["mean_abs_residual"]
+            ),
+        },
+        "latency": {
+            "sample_points": num_points,
+            "baseline_ms": base_bench["inference_ms"],
+            "pinn_ms": pinn_bench["inference_ms"],
+        },
     }

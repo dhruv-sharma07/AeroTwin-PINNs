@@ -86,6 +86,7 @@ class ThermalAlertResponse(BaseModel):
 
     t: float
     unit: str = "K"
+    mode: str = "mock-baseline"
     status: str
     max_temp: float
     avg_temp: float
@@ -204,3 +205,36 @@ class EvaluationResponse(BaseModel):
     sample_comparisons: list[SensorComparisonSample]
     mode: str
     note: str
+
+
+class SensorComparisonSummary(BaseModel):
+    source: str
+    sample_count: int
+    baseline_mae_c: float
+    pinn_mae_c: float
+    baseline_rmse_c: float
+    pinn_rmse_c: float
+    mae_reduction_pct: float
+
+
+class PhysicsComparisonSummary(BaseModel):
+    t: float
+    sample_points: int
+    baseline_mean_residual: float
+    pinn_mean_residual: float
+    residual_reduction_pct: float
+
+
+class LatencyComparisonSummary(BaseModel):
+    sample_points: int
+    baseline_ms: float
+    pinn_ms: float
+
+
+class ModelComparisonResponse(BaseModel):
+    active_checkpoint: str | None
+    parameter_count: int | None
+    normalization_mode: str | None
+    sensor_evaluation: SensorComparisonSummary
+    physics_audit: PhysicsComparisonSummary
+    latency: LatencyComparisonSummary

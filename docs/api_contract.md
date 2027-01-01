@@ -12,7 +12,7 @@ Interactive Swagger UI: `http://127.0.0.1:8000/docs`
 {
   "status": "ok",
   "service": "aerotwin-backend",
-  "model_loaded": "mock"
+  "model_loaded": "pinn-ready"
 }
 ```
 
@@ -129,8 +129,8 @@ Pass `?model=pinn` to inspect `Model/aerotwin_trained.pth` (`12865` parameters, 
 ---
 
 ## 7. Live WebSocket Telemetry Stream
-* **`WS ws://127.0.0.1:8000/ws/simulate?start_t=0&end_t=60&step=2&delay=0.2`**
-* **Streams JSON packets** from `start_t` to `end_t` with `t`, `status`, `max_temp`, `avg_temp`, `hotspot`, and `message`.
+* **`WS ws://127.0.0.1:8000/ws/simulate?start_t=0&end_t=60&step=2&delay=0.2&model=baseline|pinn`**
+* **Streams JSON packets** from `start_t` to `end_t` with `t`, `mode`, `status`, `max_temp`, `avg_temp`, `hotspot`, and `message`.
 
 ---
 
@@ -269,3 +269,37 @@ Pass `?model=pinn` to inspect `Model/aerotwin_trained.pth` (`12865` parameters, 
 }
 ```
 Defaults to `model=baseline`; pass `?model=pinn` to evaluate the saved `Model/aerotwin_trained.pth` weights directly against `Data/sensor_data.csv`.
+
+---
+
+## 14. Baseline vs. PINN Comparison Summary
+* **`GET /api/v1/compare?sample_limit=100&t=10.0&num_points=30`**
+* **Response (`200 OK`):**
+```json
+{
+  "active_checkpoint": "Model/aerotwin_trained.pth",
+  "parameter_count": 12865,
+  "normalization_mode": "pinn-model-default",
+  "sensor_evaluation": {
+    "source": "Data/sensor_data.csv",
+    "sample_count": 100,
+    "baseline_mae_c": 252.586,
+    "pinn_mae_c": 35.662,
+    "baseline_rmse_c": 261.742,
+    "pinn_rmse_c": 41.038,
+    "mae_reduction_pct": 85.88
+  },
+  "physics_audit": {
+    "t": 10.0,
+    "sample_points": 30,
+    "baseline_mean_residual": 8779502.3,
+    "pinn_mean_residual": 152854.2043,
+    "residual_reduction_pct": 98.26
+  },
+  "latency": {
+    "sample_points": 30,
+    "baseline_ms": 0.353,
+    "pinn_ms": 128.607
+  }
+}
+```

@@ -9,6 +9,7 @@ from backend.app.schemas.prediction import (
     EvaluationResponse,
     InverseRequest,
     InverseResponse,
+    ModelComparisonResponse,
     ModelInfoResponse,
     PhysicsAuditResponse,
     PredictionRequest,
@@ -21,6 +22,7 @@ from backend.app.schemas.prediction import (
 )
 from backend.app.services.thermal_service import (
     MAX_SIMULATION_TIME,
+    compare_baseline_vs_pinn,
     estimate_thermal_conductivity,
     evaluate_against_sensors,
     evaluate_physics_audit,
@@ -193,3 +195,15 @@ def get_sensor_evaluation(
 ) -> EvaluationResponse:
     """Compare active or trained PINN predictions against observed sensor readings."""
     return EvaluationResponse(**evaluate_against_sensors(limit=limit, model=model))
+
+
+@router.get("/compare", response_model=ModelComparisonResponse)
+def compare_models(
+    sample_limit: int = Query(100, ge=3, le=100, description="Sensor sample count (3 to 100)"),
+    t: float = Query(10.0, ge=0.0, le=MAX_SIMULATION_TIME, description="Simulation time in seconds"),
+    num_points: int = Query(30, ge=10, le=200, description="Number of blade points to audit"),
+) -> ModelComparisonResponse:
+    """Compare mock baseline vs trained PINN accuracy, PDE residuals, and latency."""
+    return ModelComparisonResponse(
+        **compare_baseline_vs_pinn(sample_limit=sample_limit, t=t, num_points=num_points)
+    )

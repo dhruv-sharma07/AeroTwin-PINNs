@@ -14,6 +14,7 @@ def test_health_check() -> None:
     body = response.json()
     assert body["status"] == "ok"
     assert body["service"] == "aerotwin-backend"
+    assert body["model_loaded"] == "pinn-ready"
 
 
 def test_predict_valid_coordinates() -> None:
@@ -309,3 +310,29 @@ def test_benchmarks_and_physics_audit_pinn_mode() -> None:
     assert audit_body["mean_abs_residual"] >= 0.0
     assert audit_body["max_abs_residual"] >= audit_body["rms_residual"]
     assert audit_body["mean_abs_residual"] < base_audit["mean_abs_residual"]
+
+
+def test_websocket_stream_supports_pinn_mode() -> None:
+    frames = []
+    with client.websocket_connect(
+        "/ws/simulate?start_t=0&end_t=2&step=2&delay=0&num_points=10&model=pinn"
+    ) as ws:
+        while True:
+            try:
+                frames.append(ws.receive_json())
+            except WebSocketDisconnect:
+                break
+
+    assert [f["t"] for f in frames] == [0.0, 2.0]
+    assert all(f["mode"] == "pinn-checkpoint" for f in frames)
+
+
+def test_compare_models_reports_sensor_and_physics_improvements() -> None:
+    response = client.get("/api/v1/compare?sample_limit=50&t=10.0&num_points=20")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["active_checkpoint"] == "Model/aerotwin_trained.pth"
+    assert body["parameter_count"] == 12865
+    assert body["sensor_evaluation"]["mae_reduction_pct"] > 50.0
+    assert body["physics_audit"]["residual_reduction_pct"] > 50.0
+    assert body["latency"]["pinn_ms"] >= 0.0
