@@ -93,6 +93,24 @@ function App() {
         { name: 'Central Shaft', value: clampTemperature(temperature - 8) },
       ]
 
+  const hottestRegion = regionalTemperatures.reduce(
+    (hottest, region) =>
+      region.value > hottest.value ? region : hottest,
+    regionalTemperatures[0]
+  )
+
+  const coolestRegion = regionalTemperatures.reduce(
+    (coolest, region) =>
+      region.value < coolest.value ? region : coolest,
+    regionalTemperatures[0]
+  )
+
+  const temperatureSpread = hottestRegion.value - coolestRegion.value
+
+  const isWithinConfiguredRange = regionalTemperatures.every(
+    (region) => region.value >= rangeMin && region.value <= rangeMax
+  )
+
   useEffect(() => {
     const controller = new AbortController()
 
@@ -524,6 +542,60 @@ function App() {
               <h2 className="section-title">
                 Temperature Analytics
               </h2>
+
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                  gap: '12px',
+                  margin: '18px 0 22px',
+                }}
+              >
+                <div className="metric-card">
+                  <div className="metric-label">HOTTEST REGION</div>
+                  <div style={{ fontSize: '15px', fontWeight: 600, marginTop: '8px' }}>
+                    {hottestRegion.name}
+                  </div>
+                  <div className="metric-description">
+                    {Number(hottestRegion.value).toFixed(1)} °C
+                  </div>
+                </div>
+
+                <div className="metric-card">
+                  <div className="metric-label">COOLEST REGION</div>
+                  <div style={{ fontSize: '15px', fontWeight: 600, marginTop: '8px' }}>
+                    {coolestRegion.name}
+                  </div>
+                  <div className="metric-description">
+                    {Number(coolestRegion.value).toFixed(1)} °C
+                  </div>
+                </div>
+
+                <div className="metric-card">
+                  <div className="metric-label">TEMPERATURE SPREAD</div>
+                  <div className="metric-value" style={{ fontSize: '22px', marginTop: '8px' }}>
+                    {Number(temperatureSpread).toFixed(1)} °C
+                  </div>
+                  <div className="metric-description">Highest minus lowest</div>
+                </div>
+
+                <div className="metric-card">
+                  <div className="metric-label">RANGE CHECK</div>
+                  <div
+                    style={{
+                      fontSize: '15px',
+                      fontWeight: 600,
+                      marginTop: '8px',
+                      color: isWithinConfiguredRange ? '#22c55e' : '#f59e0b',
+                    }}
+                  >
+                    {isWithinConfiguredRange ? 'Within range' : 'Outside range'}
+                  </div>
+                  <div className="metric-description">
+                    {rangeMin}–{rangeMax} °C configured
+                  </div>
+                </div>
+              </div>
 
               <div
                 style={{
